@@ -4,22 +4,21 @@ Agreed formats for files passed between team members, from Feasibility Checklist
 All of these are shared as private Kaggle datasets under the same paths; only small samples are
 ever committed. Change a contract only after telling the whole team.
 
-## `data/pairs.csv` (made by B, used by A and B)
+## `data/pairs.csv` (made by `python -m keepr.make_pairs`, used by A and B)
 
-One row per labelled photo pair.
+One row per labelled photo pair. Splits: official Phototriage val → `test`; 10% of official train series (seed 0) → `val`; rest → `train`. See decisions.md D6.
 
 | Column | Type | Meaning |
 |---|---|---|
 | `pair_id` | str | unique id for the pair |
 | `series_id` | str | Phototriage series id; the unit of splitting |
-| `img_a` | str | image path relative to `data/raw/phototriage/` |
-| `img_b` | str | image path relative to `data/raw/phototriage/` |
+| `img_a` | str | image path relative to the Phototriage root, e.g. `train_val/train_val_imgs/000001-01.JPG` |
+| `img_b` | str | same, for photo B |
 | `label` | int | 1 if A is preferred by the majority, else 0 |
 | `vote_frac` | float | fraction of raters preferring A, in [0, 1] |
 | `split` | str | `train`, `val` or `test` (assigned per series) |
 
-Extra columns we expect to need (add when building the file):
-`n_votes` (int, raters for this pair) and `high_agreement` (bool, `vote_frac` > 0.7 or < 0.3,
+Extra columns: `n_votes` (int, raters who saw this pair) and `high_agreement` (bool, `vote_frac` > 0.7 or < 0.3,
 the Chang 2016 test protocol).
 
 ## `data/face_labels.csv` (made by A, used by A and B)

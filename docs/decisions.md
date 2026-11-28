@@ -4,6 +4,23 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D6 · pairs.csv: official val becomes our test; it's generated, not committed (28 Nov 2026)
+
+**Decision.** `python -m keepr.make_pairs --root <Phototriage folder>` builds `data/processed/pairs.csv` in a few seconds.
+- **test** = Phototriage's official *val* split: 195 series, 483 pairs, 290 of them high-agreement.
+- **val** = 10% of the official *train* series, held out by series with seed 0: 456 series, 1,135 pairs.
+- **train** = the rest of official train: 4,104 series, 10,940 pairs.
+- `vote_frac` is Phototriage's preference ratio for photo 1 over photo 2. `label` = vote_frac > 0.5 (92 exact ties count as 0). `high_agreement` = vote_frac > 0.7 or < 0.3, the same rule as the official `test.m`. `n_votes` = how many raters saw the pair (median 5).
+
+**Alternatives.**
+- Use the official *test* split. Its labels were never released (scoring was by benchmark server), so we can't evaluate on it.
+- Split official train into train/val/test ourselves. Our numbers would then not be comparable with Chang 2016 and later papers, which report on the official val pairs.
+- Use the official val as validation too. Then we'd be tuning on our own test set.
+- Commit pairs.csv to the public repo. Phototriage's terms aren't recorded yet (B's task), so we don't republish derived labels. The script is versioned and deterministic (checked: two runs give byte-identical files), which gives us the same reproducibility.
+- Derive raw per-rater vote fractions from `reviews_trainval/*.json`. We tried it: the LEFT/RIGHT field doesn't line up with the compareID order (correlation with vote_frac ≈ 0), so we only use those files for `n_votes`.
+
+**What it gives us.** It unblocks training today. The test set is the standard benchmark, so our pair accuracy is directly comparable with published numbers. Every teammate gets the same split from the same commit.
+
 ## D5 · Baseline training: Siamese Bradley-Terry with hard labels, fp16, resumable (28 Nov 2026)
 
 **Decision.** `python -m keepr.train` trains a shared-weight EfficientNet-B0 scorer s(x). The pair logit is s(A) − s(B), trained with BCE against the majority label. A and B go through the network in one concatenated batch. On GPU it uses fp16 autocast with a GradScaler, AdamW and a OneCycle schedule. It saves `last.pt` every epoch and resumes automatically. `best.pt` is chosen by validation pair accuracy. Predictions follow the `preds/` contract.
