@@ -12,7 +12,7 @@ Full plan, quota split and budget:
 - **Datasets (private, shared with the team):** Phototriage (uploaded 28 Nov) and
   `phototriage-256` (same images, short side 256 px; made once by the resize notebook).
   Inside a notebook they appear under `/kaggle/input/<slug>/`.
-- **Starter notebook:** Accelerator GPU T4 ×2, Internet on, attach the datasets, then
+- **Launcher notebook:** `notebooks/kaggle_launcher.ipynb` (see [decisions.md](decisions.md) D4). Accelerator GPU T4 x2, Internet on, attach the datasets; it clones the repo at a pinned ref, prints the commit, `pip install -e .`, and runs one script command.
   `git clone` the repo, `pip install -e .`, and call a script with a config. If the repo is
   private, keep a read-only GitHub token in Kaggle Secrets.
 - **Two jobs per session:** quota counts session time, not GPUs, so run two jobs side by side

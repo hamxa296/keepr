@@ -1,0 +1,44 @@
+# Decision log
+
+Critical decisions for Keepr, newest first. Each entry says what we chose, what else we could have done, why we chose this, and what it gives the project. Add an entry whenever a choice changes the plan, the compute setup, or how results are produced.
+
+---
+
+## D4 · Kaggle notebooks are thin launchers that clone the repo (28 Nov 2026)
+
+**Decision.** We keep one Kaggle notebook, `notebooks/kaggle_launcher.ipynb`. It holds no project code. It clones `hamxa296/keepr` from GitHub at a ref we set (a branch, tag or commit), prints the commit hash, installs the package and runs one script command. All code lives in `src/keepr/` and `configs/`.
+
+**Alternatives.**
+- Write code inside Kaggle notebooks, then download and re-upload them. There's no real history, it's easy to lose track of which version produced which number, and merging teammates' work is painful.
+- Kaggle's own GitHub link (File → Link to GitHub) saves notebook versions to GitHub. That only versions the notebook. The code inside it still isn't a reusable package, and pushing from three accounts gets messy.
+- Upload the code as a Kaggle dataset. That adds an extra publish step every time the code changes, and still has no diffs.
+
+**Why this one.** Git stays the single source of truth. Kaggle is just the place that runs the code. The repo is public, so cloning needs no token.
+
+**What it gives us.** Every result traces back to a commit (`KEEPR_COMMIT` is printed and written to `/kaggle/working/KEEPR_COMMIT.txt`, then copied into the results sheet). All three teammates run identical code. The paper's reproducibility claim is simply "commit X, config Y".
+
+## D3 · Runs are started by hand in the Kaggle editor, not pushed from the CLI (28 Nov 2026)
+
+**Decision.** hamza uploads and runs the notebooks. Claude writes notebooks and scripts into the repo but does not push Kaggle runs.
+
+**Evidence.** A test script pushed with `kaggle kernels push --accelerator NvidiaTeslaT4` at 17:16 UTC was still `QUEUED` at 17:29 UTC (13+ minutes and counting). At the same moment, hamza could open an interactive T4 session immediately. Background runs (CLI pushes and "Save & Run All") go through a separate queue that can wait, which matches the wait a teammate reported.
+
+**Alternatives.** Keep pushing from the CLI and accept the queue. That's fine for overnight jobs, but too slow for the debugging loop this week.
+
+**What it gives us.** Fast iteration during feasibility week. For long runs, "Save & Run All" is still an option; expect to wait in the queue first.
+
+## D2 · Kaggle CLI on hamza's laptop for data and monitoring (28 Nov 2026)
+
+**Decision.** Kaggle CLI 2.2.5, signed in on hamza's laptop, is used to upload and inspect datasets (e.g. `hamxa296/phototriage-keepr`) and to download outputs. It is not used for launching GPU runs (see D3).
+
+**Why.** Uploading datasets through the browser is slow and error-prone for thousands of images. The CLI makes uploads and downloads scriptable.
+
+## D1 · Kaggle-only GPU compute (28 Nov 2026)
+
+**Decision.** All GPU work runs on Kaggle T4 ×2 (16 GB each, about 30 GPU-hours a week per teammate, 90 in total). The lab RTX A2000 is optional and nothing depends on it.
+
+**Alternatives.** An RTX 4090 (not available), or the lab A2000 (not confirmed as of 28 Nov).
+
+**Why.** It's the only compute guaranteed this week. Everything in the feasibility plan fits on a T4: the EfficientNet-B0 student, the CLIP feature cache, and Qwen2.5-VL-7B in fp16 across both GPUs or in 4-bit on one.
+
+**What it gives us / constraints.** No bf16 on T4, so use fp16 autocast with a GradScaler. Sessions are capped at 12 hours, so checkpoint every epoch. Run two jobs per session (one per GPU), since the quota counts session time. Details are in [compute.md](compute.md).
