@@ -1,0 +1,13 @@
+{
+  "id": "hamxa296/keepr-gpu-smoke",
+  "title": "keepr-gpu-smoke",
+  "code_file": "smoke.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": ["hamxa296/phototriage-keepr"],
+  "competition_sources": [],
+  "kernel_sources": []
+}
