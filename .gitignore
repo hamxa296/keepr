@@ -32,3 +32,4 @@ app/.next/
 # Secrets
 .env
 .env.*
+outputs/

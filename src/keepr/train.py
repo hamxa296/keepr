@@ -1,1 +1,187 @@
-"""Training loop: Bradley-Terry BCE on human pairs, optional VLM distillation and face loss."""
+"""Training loop: Bradley-Terry BCE on human pairs, optional VLM distillation and face loss.
+
+Usage (repo root):
+    python -m keepr.train --config configs/baseline_effb0.yaml \
+        --set data.image_root=/kaggle/input/phototriage-256 data.limit=200 train.epochs=2
+
+Writes to <output_dir>/<run_name>/: last.pt (resumable), best.pt (by val pair accuracy),
+preds/<run_name>_val.csv and _test.csv (docs/file_contracts.md), log.csv, config.yaml.
+Re-running the same command resumes from last.pt, so a Kaggle session that hits 12 h can continue.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import os
+import random
+import time
+
+import numpy as np
+import pandas as pd
+import torch
+import torch.nn.functional as F
+import yaml
+from torch.utils.data import DataLoader
+
+from keepr.data import PairDataset, load_pairs
+from keepr.models import build_model
+
+
+def parse_value(v: str):
+    return yaml.safe_load(v)
+
+
+def load_config(path: str, overrides: list[str]) -> dict:
+    with open(path) as f:
+        cfg = yaml.safe_load(f)
+    for ov in overrides:
+        key, val = ov.split("=", 1)
+        node = cfg
+        *parents, leaf = key.split(".")
+        for p in parents:
+            node = node.setdefault(p, {})
+        node[leaf] = parse_value(val)
+    return cfg
+
+
+def seed_everything(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
+def make_loader(df, cfg, train: bool, device: torch.device) -> DataLoader:
+    d = cfg["data"]
+    ds = PairDataset(df, d["image_root"], d.get("image_size", 224), train=train)
+    g = torch.Generator().manual_seed(cfg.get("seed", 0))
+    return DataLoader(ds, batch_size=cfg["train"]["batch_size"], shuffle=train, generator=g,
+                      num_workers=d.get("num_workers", 2), pin_memory=device.type == "cuda",
+                      drop_last=train and len(ds) > cfg["train"]["batch_size"],
+                      persistent_workers=d.get("num_workers", 2) > 0)
+
+
+def pair_loss(logit, label, vote, soft: bool):
+    """BCE on sigmoid(sA - sB). soft=True uses the vote fraction as the target."""
+    return F.binary_cross_entropy_with_logits(logit.float(), vote if soft else label)
+
+
+@torch.no_grad()
+def predict(model, loader, device, amp: bool) -> tuple[np.ndarray, np.ndarray]:
+    model.eval()
+    logits, idx = [], []
+    for a, b, _, _, i in loader:
+        with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
+            out = model(a.to(device, non_blocking=True), b.to(device, non_blocking=True))
+        logits.append(out.float().cpu())
+        idx.append(i)
+    return torch.cat(logits).numpy(), torch.cat(idx).numpy()
+
+
+def write_preds(df, logits, idx, path):
+    out = df.iloc[idx][["pair_id", "label"]].copy()
+    out["p_a"] = 1 / (1 + np.exp(-logits))
+    out["vote_frac"] = df.iloc[idx]["vote_frac"].values if "vote_frac" in df else out["label"]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    out[["pair_id", "p_a", "label", "vote_frac"]].to_csv(path, index=False)
+    return float(((out["p_a"] > 0.5).astype(int) == out["label"]).mean())
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--set", nargs="*", default=[], help="overrides like train.epochs=2")
+    args = ap.parse_args(argv)
+    cfg = load_config(args.config, args.set)
+
+    run = cfg["run_name"]
+    out_dir = os.path.join(cfg.get("output_dir", "outputs"), run)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "config.yaml"), "w") as f:
+        yaml.safe_dump(cfg, f)
+
+    seed_everything(cfg.get("seed", 0))
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    amp = device.type == "cuda" and cfg["train"].get("amp", True)  # T4: fp16 autocast + GradScaler, no bf16
+    print(f"run={run} device={device} "
+          f"gpu={torch.cuda.get_device_name(0) if device.type == 'cuda' else '-'} amp={amp}", flush=True)
+
+    d, t = cfg["data"], cfg["train"]
+    limit = d.get("limit")
+    train_df = load_pairs(d["pairs_csv"], "train", limit, cfg.get("seed", 0))
+    val_df = load_pairs(d["pairs_csv"], "val", limit and max(limit // 4, 1), cfg.get("seed", 0))
+    print(f"pairs: train={len(train_df)} val={len(val_df)}", flush=True)
+    train_dl = make_loader(train_df, cfg, True, device)
+    val_dl = make_loader(val_df, cfg, False, device)
+
+    model = build_model(cfg).to(device)
+    opt = torch.optim.AdamW(model.parameters(), lr=float(t["lr"]), weight_decay=float(t.get("weight_decay", 1e-2)))
+    steps = t["epochs"] * max(len(train_dl), 1)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=float(t["lr"]), total_steps=steps,
+                                                pct_start=t.get("warmup_frac", 0.05))
+    scaler = torch.amp.GradScaler(device.type, enabled=amp)
+
+    start_epoch, best_acc = 0, -1.0
+    last_path, best_path = os.path.join(out_dir, "last.pt"), os.path.join(out_dir, "best.pt")
+    if os.path.exists(last_path):
+        ck = torch.load(last_path, map_location=device, weights_only=False)
+        if ck.get("steps", steps) != steps:
+            raise SystemExit(f"{last_path} was trained with a different epochs/batch/data setting; "
+                             "use a new run_name or delete it")
+        model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"]); scaler.load_state_dict(ck["scaler"])
+        start_epoch, best_acc = ck["epoch"] + 1, ck["best_acc"]
+        print(f"resumed from epoch {ck['epoch']} (best val acc {best_acc:.4f})", flush=True)
+
+    log_path = os.path.join(out_dir, "log.csv")
+    soft = t.get("soft_labels", False)
+    for epoch in range(start_epoch, t["epochs"]):
+        model.train()
+        t0, tot, n = time.time(), 0.0, 0
+        for a, b, y, v, _ in train_dl:
+            a, b = a.to(device, non_blocking=True), b.to(device, non_blocking=True)
+            y, v = y.to(device), v.to(device)
+            with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
+                logit = model(a, b)
+            loss = pair_loss(logit, y, v, soft)
+            opt.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward()
+            scaler.step(opt)
+            scaler.update()
+            sched.step()
+            tot += loss.item() * len(y); n += len(y)
+
+        logits, idx = predict(model, val_dl, device, amp)
+        val_acc = write_preds(val_df, logits, idx, os.path.join(out_dir, "preds", f"{run}_val.csv"))
+        val_loss = F.binary_cross_entropy_with_logits(
+            torch.tensor(logits), torch.tensor(val_df.iloc[idx]["label"].values, dtype=torch.float32)).item()
+        dt = time.time() - t0
+        print(f"epoch {epoch} train_loss {tot / max(n, 1):.4f} val_loss {val_loss:.4f} "
+              f"val_acc {val_acc:.4f} {dt:.0f}s", flush=True)
+        new_log = not os.path.exists(log_path)
+        with open(log_path, "a", newline="") as f:
+            w = csv.writer(f)
+            if new_log:
+                w.writerow(["epoch", "train_loss", "val_loss", "val_acc", "seconds"])
+            w.writerow([epoch, tot / max(n, 1), val_loss, val_acc, round(dt, 1)])
+
+        if val_acc > best_acc:
+            best_acc = val_acc
+            torch.save({"model": model.state_dict(), "epoch": epoch, "val_acc": val_acc, "cfg": cfg}, best_path)
+        torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                    "scaler": scaler.state_dict(), "epoch": epoch, "best_acc": best_acc, "steps": steps}, last_path)
+
+    # Final predictions from the best checkpoint: val (for calibration) and test (report only).
+    model.load_state_dict(torch.load(best_path, map_location=device, weights_only=False)["model"])
+    logits, idx = predict(model, val_dl, device, amp)
+    val_acc = write_preds(val_df, logits, idx, os.path.join(out_dir, "preds", f"{run}_val.csv"))
+    test_df = load_pairs(d["pairs_csv"], "test", limit and max(limit // 4, 1), cfg.get("seed", 0))
+    if len(test_df):
+        logits, idx = predict(model, make_loader(test_df, cfg, False, device), device, amp)
+        test_acc = write_preds(test_df, logits, idx, os.path.join(out_dir, "preds", f"{run}_test.csv"))
+        print(f"best val_acc {val_acc:.4f} test_acc(all pairs) {test_acc:.4f}", flush=True)
+    print(f"done, outputs in {out_dir}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

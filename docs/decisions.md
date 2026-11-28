@@ -4,6 +4,20 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D5 · Baseline training: Siamese Bradley-Terry with hard labels, fp16, resumable (28 Nov 2026)
+
+**Decision.** `python -m keepr.train` trains a shared-weight EfficientNet-B0 scorer s(x). The pair logit is s(A) − s(B), trained with BCE against the majority label. A and B go through the network in one concatenated batch. On GPU it uses fp16 autocast with a GradScaler, AdamW and a OneCycle schedule. It saves `last.pt` every epoch and resumes automatically. `best.pt` is chosen by validation pair accuracy. Predictions follow the `preds/` contract.
+
+**Alternatives.**
+- Regress an absolute score per photo. Phototriage only gives pairwise preferences, so there's no absolute target.
+- Concatenate both images into one classifier. That gives no per-photo score, so nothing can be exported to the app, and it isn't order-symmetric.
+- Use soft labels (vote fraction) by default. They might calibrate better, but they change two things at once. So they're off by default and available as `train.soft_labels=true` for an ablation.
+- Two separate forward passes for A and B. That gives BatchNorm different batch statistics for the two sides. One concatenated pass keeps them consistent.
+
+**Why.** The sigmoid of a score difference is exactly the Bradley-Terry model in our method. The per-photo scorer is the module we export to ONNX for the browser. fp16 is required on the T4 (no bf16). Resuming protects runs from the 12-hour Kaggle limit.
+
+**What it gives us.** The Day 2 baseline (seed 0) and seeds 1 and 2 come from the same command with only `seed` and `run_name` changed. The val predictions feed B's calibration work directly.
+
 ## D4 · Kaggle notebooks are thin launchers that clone the repo (28 Nov 2026)
 
 **Decision.** We keep one Kaggle notebook, `notebooks/kaggle_launcher.ipynb`. It holds no project code. It clones `hamxa296/keepr` from GitHub at a ref we set (a branch, tag or commit), prints the commit hash, installs the package and runs one script command. All code lives in `src/keepr/` and `configs/`.

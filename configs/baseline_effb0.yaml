@@ -1,11 +1,14 @@
 # Siamese baseline, Feasibility Checklist v2, Day 2.
 run_name: YYYYMMDD_effb0_s0
 seed: 0
+output_dir: outputs          # on Kaggle: /kaggle/working/outputs
 
 data:
   pairs_csv: data/processed/pairs.csv
   image_root: data/raw/phototriage-256   # on Kaggle: /kaggle/input/phototriage-256
   image_size: 224
+  num_workers: 2
+  limit: null              # e.g. 200 to debug on a small subset
 
 model:
   backbone: efficientnet_b0
@@ -17,6 +20,8 @@ train:
   optimizer: adamw
   lr: 1.0e-4
   weight_decay: 1.0e-2
+  amp: true                # fp16 autocast + GradScaler on GPU (T4 has no bf16)
+  soft_labels: false       # true = BCE target is vote_frac instead of the majority label
 
 eval:
   test_agreement_threshold: 0.7
