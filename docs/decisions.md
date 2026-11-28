@@ -4,6 +4,24 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D7 · Evaluation protocol: high-agreement accuracy as the headline, symmetric ECE, temperature fit on val (28 Nov 2026)
+
+**Decision.** `python -m keepr.evaluate --pred <test preds> --val <val preds>` reports:
+- **Headline:** accuracy on high-agreement pairs (vote_frac > 0.7 or < 0.3). This is the official Phototriage `test.m` protocol.
+- **Calibration:** accuracy on all pairs, ECE (15 bins), NLL and Brier.
+- **Ranking quality:** accuracy at 100/90/80/70% coverage, AURC, and Pearson/Spearman correlation of p against vote_frac.
+
+A single temperature T is fitted on val by minimum NLL and applied to test. The tool reports metrics before and after scaling and saves `reliability.png`, `reliability_scaled.png` and `risk_coverage.png`.
+
+**Alternatives.**
+- Plain accuracy over all pairs as the headline. Pairs with near-50/50 votes are coin flips even for humans, so this understates the model and doesn't match published numbers. We still report it.
+- ECE on p(A) directly, with 15 bins over [0, 1]. That depends on which photo happens to be listed as "A". Using confidence = max(p, 1−p) over [0.5, 1] doesn't, and it matches how the app uses the score: "how sure are we this is the keeper?"
+- Fit T on test, or use Platt scaling or isotonic regression. Fitting on test leaks test data. Platt and isotonic have more parameters and can change the ranking. Temperature scaling has one parameter and leaves accuracy and the order of pairs unchanged, so any change in calibration is purely a calibration change.
+
+**Sanity checks run.** Random predictions on our test split give 0.503 high-agreement accuracy, as expected. Deliberately overconfident synthetic predictions (logits ×4) give T = 4.9 fitted on val; test ECE drops from 0.153 to 0.058 and accuracy is unchanged.
+
+**What it gives us.** Every scorecard number and both feasibility-week plots come from one CPU command. It costs no Kaggle quota, and the protocol is defined once, so all seeds and baselines are scored the same way.
+
 ## D6 · pairs.csv: official val becomes our test; it's generated, not committed (28 Nov 2026)
 
 **Decision.** `python -m keepr.make_pairs --root <Phototriage folder>` builds `data/processed/pairs.csv` in a few seconds.
