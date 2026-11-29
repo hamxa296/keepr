@@ -4,6 +4,23 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D9 · Baseline seed 0 result; cut training to 4 epochs (29 Nov 2026)
+
+**Result (run 20261129_effb0_s0, commit fe35259, one T4, 10 epochs, about 42 min).** On test (official Phototriage val, 483 pairs):
+- High-agreement accuracy **0.745** (290 pairs), all-pairs accuracy 0.656.
+- ECE 0.071, dropping to **0.054** after temperature scaling (T = 1.49, fitted on val). NLL 0.647 → 0.625.
+- Accuracy at 70% coverage 0.699. Pearson correlation of p with vote_frac 0.48.
+
+Best val accuracy was 0.673, at epoch 1. After that, train loss kept falling (0.49 → 0.07) while val loss rose (0.62 → 1.08). That's clear overfitting from epoch 2 onward, and best.pt (epoch 1) is what the numbers above come from.
+
+**Decision.** Set `train.epochs` to 4 in `configs/baseline_effb0.yaml` for seeds 1 and 2, and rerun seed 0 with the same setting so all three seeds share one config.
+
+**Alternatives.**
+- Keep 10 epochs. Epochs 2–9 cost about 33 minutes of quota and produce nothing, because best.pt is chosen at epoch 1 anyway.
+- Add stronger regularisation (more augmentation, label smoothing, soft labels, freezing early layers). That's worth an ablation later, but it changes the method. The feasibility baseline should stay simple.
+
+**What it gives us.** Each seed costs about 17 minutes instead of 42, so all 3 seeds fit in one T4 ×2 session. That's enough budget left for the feature cache and the CLIP head. T = 1.49 shows the raw model is overconfident, which supports the calibration story in the paper.
+
 ## D8 · Feature cache: frozen EfficientNet-B0 (1280-d) and CLIP ViT-B/16 (512-d projected), fp16 .npy (29 Nov 2026)
 
 **Decision.** `python -m keepr.features --backbone {efficientnet_b0|clip_vitb16}` runs each of the 12,522 unique images in pairs.csv through a frozen pretrained backbone once. It saves `feats/<backbone>.npy` (float16) plus a `_index.csv`. EfficientNet-B0 uses timm ImageNet weights with pooled features. CLIP uses `openai/clip-vit-base-patch16` from Hugging Face and takes the 512-d projected image embedding. Both use the same eval crop as the student (resize 224, centre crop 224), each with its model's own normalisation.

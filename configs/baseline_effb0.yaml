@@ -15,7 +15,7 @@ model:
   pretrained: true
 
 train:
-  epochs: 10
+  epochs: 4                # D9: seed 0 at 10 epochs peaked at epoch 1 and overfit after
   batch_size: 32
   optimizer: adamw
   lr: 1.0e-4
