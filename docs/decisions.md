@@ -19,6 +19,8 @@ Best val accuracy was 0.673, at epoch 1. After that, train loss kept falling (0.
 - Keep 10 epochs. Epochs 2–9 cost about 33 minutes of quota and produce nothing, because best.pt is chosen at epoch 1 anyway.
 - Add stronger regularisation (more augmentation, label smoothing, soft labels, freezing early layers). That's worth an ablation later, but it changes the method. The feasibility baseline should stay simple.
 
+**Seeds 1 and 2 (29 Nov, 4 epochs, commit 5c2fa1d, run in parallel on T4 ×2, about 33 min).** High-agreement test accuracy was 0.710 (s1) and 0.735 (s2). After scaling, ECE was 0.079 (T = 2.27) and 0.050 (T = 2.59). With 2 jobs sharing 4 CPUs, each epoch took about 480 s (versus 245 s alone), so image decoding is the bottleneck. Across 3 seeds, high-agreement accuracy is **0.730 ± 0.018** (mean ± sample std) and scaled ECE is 0.061 ± 0.016. Seed 0 used 10 epochs (best at epoch 1) while seeds 1 and 2 used 4, so seed 0 should be rerun at 4 epochs before the number is final.
+
 **What it gives us.** Each seed costs about 17 minutes instead of 42, so all 3 seeds fit in one T4 ×2 session. That's enough budget left for the feature cache and the CLIP head. T = 1.49 shows the raw model is overconfident, which supports the calibration story in the paper.
 
 ## D8 · Feature cache: frozen EfficientNet-B0 (1280-d) and CLIP ViT-B/16 (512-d projected), fp16 .npy (29 Nov 2026)
