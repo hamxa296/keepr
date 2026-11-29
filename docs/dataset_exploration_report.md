@@ -22,8 +22,8 @@ printed by the notebook. **[assumption]** marks inferences that still need check
 | D4 | **File names** | Paths are used by `pairs.csv` | Keep the exact relative paths and names |
 | D5 | **EXIF rotation** | 0 rotated images | Nothing to do; strip metadata |
 | D6 | **Exact duplicates** | 4 byte-identical groups | Mirror the files 1:1 and handle them in `pairs.csv` (4.2) |
-| D7 | **Test set** | **Official test labels are withheld** (README) | Hold out our own test series from train_val (5.1). This decides `pairs.csv`, not the resize |
-| D8 | **`vote_frac` source** | Col 3 is a Bradley–Terry ratio; raw votes are in the reviews | Use col 3 as `vote_frac` (the official protocol uses it) and add `n_votes` from the reviews |
+| D7 | **Test set** | **Official test labels are withheld** (README) | **Decided (D6):** official val → our test, 10% of train series → our val (5.1) |
+| D8 | **`vote_frac` source** | Col 3 is a Bradley–Terry ratio; raw votes are in the reviews | **Decided (D6):** col 3 is `vote_frac`; reviews are used only for `n_votes` (the LEFT/RIGHT direction didn't match the compareID order) |
 
 ---
 
@@ -106,11 +106,11 @@ files loaded. The other 4,983 files were not loaded; they will be checked when b
 scores and photo ranking". Results were meant to be submitted to the benchmark website, and
 whether that site still works is unknown. So:
 - We **cannot** report accuracy on the official test split from this data.
-- **Proposed:** keep the official **val** (195 series) as validation, and split our own
-  **test** off the official train by series (e.g. 10–15% of the 4,560 series, fixed seed). Apply
-  the >0.7 / <0.3 filter to those test pairs. The official test images can still be used later
-  for unlabelled things (VLM teacher, app demos).
-- Consequence: our numbers are not directly comparable with Chang 2016's test numbers. Say so in the report.
+- **Decided by the team ([decisions.md](decisions.md) D6, `python -m keepr.make_pairs`):** the
+  official **val** (195 series, 483 pairs) becomes our **test**, 10% of the official train series
+  (seed 0) become our **val**, and the rest is **train**. The >0.7 / <0.3 filter gives the headline
+  test pairs. Published work reports on the official val pairs, so our numbers stay comparable.
+  The official test images can still be used for unlabelled work (VLM teacher, app demos).
 
 ### 5.2 `train_val_series.mat`
 One variable, `train_val_series`, with **4,755 records = 4,560 train + 195 val series**. Each
@@ -137,7 +137,7 @@ meaning comes from the README ("Bradley-Terry scores") and from the values.
 
 ## 6. Risks for the pairwise pipeline
 
-1. **No official test labels.** We need our own held-out test series (5.1).
+1. **No official test labels.** Handled by D6: the official val is our test (5.1).
 2. **Pairs of identical images**, and one duplicate across two series (4.2).
 3. **Index conventions:** files are 1-based, `compareID` is 0-based, and review filenames are
    unpadded. Unit-test the mapping on hand-checked series.
