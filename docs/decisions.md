@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D8 · Feature cache: frozen EfficientNet-B0 (1280-d) and CLIP ViT-B/16 (512-d projected), fp16 .npy (29 Nov 2026)
+
+**Decision.** `python -m keepr.features --backbone {efficientnet_b0|clip_vitb16}` runs each of the 12,522 unique images in pairs.csv through a frozen pretrained backbone once. It saves `feats/<backbone>.npy` (float16) plus a `_index.csv`. EfficientNet-B0 uses timm ImageNet weights with pooled features. CLIP uses `openai/clip-vit-base-patch16` from Hugging Face and takes the 512-d projected image embedding. Both use the same eval crop as the student (resize 224, centre crop 224), each with its model's own normalisation.
+
+**Alternatives.**
+- Fine-tune CLIP end to end now. That's the strongest baseline, but it costs hours of T4 time and needs fp16 tricks. The roadmap defers it until after the decision.
+- Use CLIP's pre-projection 768-d token. That isn't the space CLIP was trained to compare images in. The 512-d projection is the standard "CLIP features" baseline and matches the contract.
+- Use open_clip instead of Hugging Face. It's an extra pip install on every session, whereas transformers ships with Kaggle images.
+- Save float32. That doubles the size for no accuracy gain in a linear or MLP head.
+
+**What it gives us.** A pair head on cached features trains in minutes on CPU, with no GPU quota. The CLIP head gives the H1 denominator (student accuracy ÷ CLIP-baseline accuracy) on the same split. The EfficientNet features let anyone train a head on a laptop and compare it with the fine-tuned student, which shows how much fine-tuning adds. The cache runs on the idle second T4 while the baseline trains on the first.
+
 ## D7 · Evaluation protocol: high-agreement accuracy as the headline, symmetric ECE, temperature fit on val (28 Nov 2026)
 
 **Decision.** `python -m keepr.evaluate --pred <test preds> --val <val preds>` reports:
