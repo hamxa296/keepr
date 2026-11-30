@@ -1,0 +1,4 @@
+run_name,date,config,backbone,seed,val_pair_acc,test_pair_acc,ece_before_t,ece_after_t,temperature,acc_at_80pct_coverage,params_m,browser_ms_per_photo,notes
+20261129_effb0_s0,2026-11-29,configs/baseline_effb0.yaml,efficientnet_b0,0,0.673,0.745,0.070,0.054,1.49,0.677,,,"10 epochs (best at epoch 1), commit fe35259; rerun at 4 epochs pending (D9). val_pair_acc = all val pairs; test_pair_acc = high-agreement test pairs (D7); ECE on test, T fit on val"
+20261129_effb0_s1,2026-11-29,configs/baseline_effb0.yaml,efficientnet_b0,1,0.657,0.710,0.140,0.079,2.27,0.661,,,"4 epochs, commit 5c2fa1d. val_pair_acc = all val pairs; test_pair_acc = high-agreement test pairs (D7); ECE on test, T fit on val"
+20261129_effb0_s2,2026-11-29,configs/baseline_effb0.yaml,efficientnet_b0,2,0.658,0.734,0.141,0.050,2.59,0.677,,,"4 epochs, commit 5c2fa1d. val_pair_acc = all val pairs; test_pair_acc = high-agreement test pairs (D7); ECE on test, T fit on val"
