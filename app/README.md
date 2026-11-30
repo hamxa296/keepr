@@ -1,12 +1,43 @@
 # Keepr app
 
-Next.js browser app, owned by C. Create it here with:
+Next.js browser app, owned by C. Everything runs on the device: no photo leaves the browser.
+
+It will load `models/<run>_int8.onnx`, group photos into bursts by embedding similarity, score
+every pair in a burst, and show a "Best" badge or "Not sure" when calibrated confidence is
+below the threshold. For feasibility week it holds the three role-C checks:
+
+| Page | Checklist task |
+|---|---|
+| `/faces` | Day 1: MediaPipe face detection on 20 of your own photos, boxes drawn on the faces |
+| `/onnx` | Day 1: "hello world" ONNX, a pretrained MobileNet running with onnxruntime-web |
+| `/speed` | Day 2: browser speed test, average ms per photo over 50 photos |
+
+## Run it
 
 ```bash
-npx create-next-app@latest .
-npm install onnxruntime-web @mediapipe/tasks-vision
+# 1. Export the placeholder model (from the repo root, with the Python env from the main README)
+python scripts/export_mobilenet.py          # writes app/public/models/mobilenet_v3_small.onnx
+
+# 2. Start the app
+cd app
+npm install                                 # also copies the wasm runtimes and the face model into public/
+npm run dev                                 # http://localhost:3000
 ```
 
-It loads `models/<run>_int8.onnx`, groups photos into bursts by embedding similarity, scores
-every pair in a burst, and shows a "Best" badge or "Not sure" when calibrated confidence is
-below the threshold.
+`npm install` runs `scripts/setup-assets.mjs`, which copies the onnxruntime-web and MediaPipe
+wasm files into `public/ort/` and `public/mediapipe/` (same version as installed) and downloads
+`blaze_face_short_range.tflite` into `public/models/`. Rerun it with `npm run setup-assets`.
+None of these files, nor any `.onnx`, are committed.
+
+## Notes
+
+- The dev server sends COOP/COEP headers (`next.config.ts`), so onnxruntime-web runs
+  multi-threaded wasm. That is what a real deployment would ship, so the speed test measures it.
+- `/speed` takes up to 50 photos; with none picked it runs on 50 synthetic images. The Model URL
+  field lets you point it at A's real export later (Day 3: `/models/<run>_int8.onnx`).
+  It also offers WebGPU where the browser has it. Copy puts the row on the clipboard,
+  tab-separated, ready to paste into the scorecard.
+- BlazeFace short range is tuned for faces within about 2 m of the camera (selfies, portraits).
+  Small faces in wide group shots can be missed; note that when you report the 20-photo check.
+- This is Next.js 16: read `node_modules/next/dist/docs/` before changing framework code
+  (see `AGENTS.md`).
