@@ -5,7 +5,7 @@
 
 Input CSVs follow the preds contract (pair_id, p_a, label, vote_frac). With --val, a temperature T
 is fitted on val (minimum NLL) and the test metrics are reported before and after scaling.
-Writes metrics.json, reliability.png and risk_coverage.png to --out.
+Writes metrics.json, reliability.png, p_vs_vote.png and risk_coverage.png to --out.
 
 Conventions (decisions.md D7):
   * accuracy_high_agreement is the official Phototriage protocol (test.m): pairs whose
@@ -115,6 +115,22 @@ def plot_reliability(p, y, path, n_bins=15, title=""):
     fig.tight_layout(); fig.savefig(path, dpi=150); plt.close(fig)
 
 
+def plot_p_vs_vote(p, v, path, title=""):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    r, rho = pearsonr(p, v)[0], spearmanr(p, v)[0]
+    fig, ax = plt.subplots(figsize=(4.2, 4.2))
+    ax.scatter(v, p, s=8, alpha=0.4, edgecolors="none")
+    ax.plot([0, 1], [0, 1], "k--", lw=1, label="p = vote fraction")
+    ax.axhline(0.5, color="grey", lw=0.5)
+    ax.axvline(0.5, color="grey", lw=0.5)
+    ax.set(xlim=(0, 1), ylim=(0, 1), xlabel="vote fraction for A", ylabel="model P(A preferred)",
+           title=f"{title} r={r:.2f}, rho={rho:.2f}".strip())
+    ax.legend(loc="upper left", fontsize=8)
+    fig.tight_layout(); fig.savefig(path, dpi=150); plt.close(fig)
+
+
 def plot_risk_coverage(curves: dict, path):
     import matplotlib
     matplotlib.use("Agg")
@@ -145,6 +161,7 @@ def main(argv=None):
     _, cov, acc = risk_coverage(p, y)
     curves = {"raw": (cov, acc)}
     plot_reliability(p, y, os.path.join(out_dir, "reliability.png"), args.bins, "raw")
+    plot_p_vs_vote(p, df["vote_frac"].to_numpy(float), os.path.join(out_dir, "p_vs_vote.png"), "raw")
 
     if args.val:
         vdf = pd.read_csv(args.val)
