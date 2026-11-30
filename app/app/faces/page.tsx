@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { FaceDetector } from "@mediapipe/tasks-vision";
+import { PageShell } from "@/components/page-shell";
+import { decode, isImage } from "@/lib/images";
+
+const LOCAL_MODEL = "/models/blaze_face_short_range.tflite";
+const REMOTE_MODEL =
+  "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
+const MAX_SIDE = 1024; // drawn preview size; detection runs on the same downscaled bitmap
+
+type Item = { name: string; faces: number; ms: number; dataUrl: string };
+
+export default function Faces() {
+  const detector = useRef<FaceDetector | null>(null);
+  const [status, setStatus] = useState("Loading MediaPipe face detector…");
+  const [ready, setReady] = useState(false);
+  const [items, setItems] = useState<Item[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { FaceDetector, FilesetResolver } = await import("@mediapipe/tasks-vision");
+        const fileset = await FilesetResolver.forVisionTasks("/mediapipe");
+        const local = await fetch(LOCAL_MODEL, { method: "HEAD" });
+        detector.current = await FaceDetector.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: local.ok ? LOCAL_MODEL : REMOTE_MODEL },
+          runningMode: "IMAGE",
+          minDetectionConfidence: 0.5,
+        });
+        if (cancelled) return;
+        setStatus("Ready. Pick about 20 of your own photos.");
+        setReady(true);
+      } catch (e) {
+        if (!cancelled) setStatus(`Could not start the detector: ${e instanceof Error ? e.message : e}`);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      detector.current?.close();
+    };
+  }, []);
+
+  async function detectAll(files: FileList | null) {
+    if (!files || !detector.current) return;
+    const list = Array.from(files).filter(isImage);
+    const out: Item[] = [];
+    for (const [n, file] of list.entries()) {
+      setStatus(`Detecting ${n + 1} of ${list.length}…`);
+      const full = await decode(file);
+      const scale = Math.min(1, MAX_SIDE / Math.max(full.width, full.height));
+      const bmp = await createImageBitmap(full, {
+        resizeWidth: Math.round(full.width * scale),
+        resizeHeight: Math.round(full.height * scale),
+        resizeQuality: "high",
+      });
+      full.close();
+
+      const t0 = performance.now();
+      const { detections } = detector.current.detect(bmp);
+      const ms = performance.now() - t0;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = bmp.width;
+      canvas.height = bmp.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bmp, 0, 0);
+      const stroke = Math.max(2, Math.round(bmp.width / 300));
+      ctx.lineWidth = stroke;
+      ctx.font = `${stroke * 6}px system-ui, sans-serif`;
+      for (const d of detections) {
+        const b = d.boundingBox;
+        if (!b) continue;
+        ctx.strokeStyle = "#f97316";
+        ctx.strokeRect(b.originX, b.originY, b.width, b.height);
+        const label = `${Math.round((d.categories[0]?.score ?? 0) * 100)}%`;
+        const tw = ctx.measureText(label).width + stroke * 4;
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(b.originX - stroke / 2, b.originY - stroke * 8, tw, stroke * 8);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(label, b.originX + stroke * 1.5, b.originY - stroke * 2);
+      }
+      bmp.close();
+      out.push({ name: file.name, faces: detections.length, ms, dataUrl: canvas.toDataURL("image/jpeg", 0.85) });
+      setItems([...out]);
+    }
+    const total = out.reduce((s, i) => s + i.faces, 0);
+    const avg = out.reduce((s, i) => s + i.ms, 0) / Math.max(1, out.length);
+    setStatus(`${out.length} photos, ${total} ${total === 1 ? "face" : "faces"}, ${avg.toFixed(1)} ms per photo on average.`);
+  }
+
+  return (
+    <PageShell
+      title="Face boxes"
+      lede="MediaPipe Tasks Vision face detection (BlazeFace short range) on your own photos, with a box drawn on every face."
+      status={status}
+    >
+      <input
+        type="file"
+        accept="image/*"
+        multiple
+        disabled={!ready}
+        onChange={(e) => detectAll(e.target.files)}
+        className="file-input"
+      />
+      <ul className="mt-8 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((it) => (
+          <li key={it.dataUrl} className="card overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={it.dataUrl} alt={it.name} className="w-full" />
+            <div className="flex justify-between p-3 text-xs text-muted">
+              <span className="truncate">{it.name}</span>
+              <span className="shrink-0 tabular-nums">
+                {it.faces} {it.faces === 1 ? "face" : "faces"} · {it.ms.toFixed(0)} ms
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </PageShell>
+  );
+}
