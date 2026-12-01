@@ -30,6 +30,21 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **Reading.** (1) By the val rule the quoted heads are CLIP MLP and EffB0 MLP; the EffB0 linear head scores higher on test but val picks the MLP, so we report both and do not choose on test. (2) The fine-tuned student reaches 0.906 of the CLIP-head reference, below the 0.95 bar of H1, so the plan needs distillation or a stronger student to close it. (3) Fine-tuning EffB0 raises val accuracy a lot (0.594 to 0.663) but test hi-agree is no better than the frozen linear head (0.730 vs 0.734, within noise), so fine-tuning's benefit is not shown on the headline metric. (4) Temperature scaling does not help the CLIP MLP (0.080 to 0.081). (5) Frozen CLIP is a cheap reference, not a ceiling; a full CLIP fine-tune stays optional.
 
+**Achievements (1 Dec).**
+- Rows 27 and 28 done in one CPU run of about 10 minutes: 4 head types × 3 seeds, scored with the same `evaluate.py` as the baseline. No GPU quota used.
+- Reference numbers for the paper: CLIP ViT-B/16 with a frozen-feature head reaches 0.806 ± 0.026 test hi-agree (all pairs 0.736), against 0.730 ± 0.018 for the fine-tuned EffB0 student (all pairs 0.647).
+- Showed the task is learnable from frozen features alone, and that a cheap, reproducible reference exists for H1.
+- The pipeline is reusable: any new backbone's cached features can be scored with one command.
+
+**Failures and corrections (1 Dec).**
+- H1 not met: the student is at 0.906 of the best CLIP head, below the 0.95 bar. This is a result, not a bug, and it motivates the teacher step (rows 30–32 and distillation).
+- Unexplained: fine-tuning raised val accuracy (0.594 to 0.663) but test hi-agree did not move (0.730 vs 0.734 frozen linear). Test has 290 pairs and the std is about 0.02, so this may be noise. Not investigated yet.
+- Temperature scaling did not improve the CLIP MLP head (ECE 0.080 to 0.081).
+- Process: my first draft ran every image on every step and took 5 minutes on fake data; fixed before the real run. My decision number collided with the ONNX thread's D12, so this entry is D13. I told hamza the CLIP all-pairs accuracy was in the baseline's range; it is not (0.736 vs 0.647), corrected the same day.
+- Frozen CLIP is a lower bound on CLIP, not a ceiling; a full fine-tune was not run.
+
+**Options to close the H1 gap (not started).** (1) VLM-teacher distillation, the plan's main route (rows 30–32 first). (2) Train the student on soft labels (`train.soft_labels=true`), already supported. (3) A stronger or differently pre-trained student backbone (the DINOv2-S ablation in the roadmap, or CLIP-initialised). (4) Tune the student recipe (learning rate, epochs, augmentation); seed 0 peaked at epoch 1, so training is fragile. (5) Report the gap honestly and reframe H1 against the cheap reference.
+
 **Caveat.** Frozen-feature CLIP is a lower bound on what CLIP can do. If our student beats it, H1 is only shown against this cheap version, and the paper must say so.
 
 ---
