@@ -1,0 +1,32 @@
+# Tiny CPU head on frozen EfficientNet-B0 features (tracker row 28; decisions D13).
+# Same backbone as the fine-tuned student, not fine-tuned: the gap to the baseline is what
+# fine-tuning buys.
+#   python -m keepr.feat_head --config configs/effb0_head.yaml --feats-dir <keepr-feats> --seeds 0 1 2
+run_name: YYYYMMDD_effb0head_mlp
+seed: 0
+output_dir: outputs
+
+data:
+  pairs_csv: data/processed/pairs.csv
+  feats: feats/efficientnet_b0.npy
+  feats_index: feats/efficientnet_b0_index.csv
+  l2_normalize: false           # ImageNet pooled features; standardised with train-image mean/std
+
+model:
+  backbone: efficientnet_b0     # frozen, ImageNet weights
+  frozen: true
+  head: mlp                     # mlp | linear (linear = logistic regression on fA - fB)
+  head_hidden: 256
+  dropout: 0.2
+
+train:
+  epochs: 30
+  batch_size: 256
+  optimizer: adamw
+  lr: 1.0e-3
+  weight_decay: 1.0e-2
+  soft_labels: false
+
+eval:
+  test_agreement_threshold: 0.7
+  ece_bins: 15

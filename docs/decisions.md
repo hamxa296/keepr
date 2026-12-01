@@ -4,6 +4,24 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D13 · Rows 27–28: Bradley-Terry heads on cached frozen features, linear and MLP, 3 seeds (1 Dec 2026)
+
+**Decision.** `python -m keepr.feat_head` trains a per-photo scorer on top of the cached features from D8 (no images, CPU only). P(A preferred) = sigmoid(s(fA) − s(fB)), the same setup as the fine-tuned baseline (D5). Two heads: `linear` (logistic regression on fA − fB) and `mlp` (one hidden layer of 256, GELU, dropout 0.2). Features are standardised with the mean/std of training images only; CLIP features are L2-normalised first. AdamW, lr 1e-3, 30 epochs, best epoch by val pair accuracy. `scripts/run_feat_heads.sh` runs {CLIP ViT-B/16, EfficientNet-B0} × {linear, mlp} × seeds 0–2, scores every run with `evaluate.py` (T fitted on val) and `python -m keepr.summarize` prints mean ± std next to the baseline, with each family's accuracy ÷ the best CLIP family.
+
+**What each row measures.**
+- Row 27, CLIP head: a cheap estimate of how far a large pretrained model gets. It is the reference for H1 (student ≥ 95% of CLIP).
+- Row 28, frozen EffB0 head: our student's backbone without fine-tuning. Its gap to the fine-tuned baseline (0.730 ± 0.018 test hi-agree) is what fine-tuning buys.
+
+**Alternatives.**
+- A classifier on the concatenated [fA, fB]. It is not order-symmetric and gives no per-photo score for the app.
+- sklearn logistic regression. Equivalent to the `linear` head, but a second code path with different regularisation; one PyTorch loop keeps both heads comparable.
+- Full CLIP fine-tune (`configs/clip_vitb16_finetune.yaml`). Stronger reference, but GPU hours; kept optional until after the 4 Dec decision.
+- Pick the head (linear vs MLP) on test. No: both are reported and the one we quote is chosen by val accuracy.
+
+**Caveat.** Frozen-feature CLIP is a lower bound on what CLIP can do. If our student beats it, H1 is only shown against this cheap version, and the paper must say so.
+
+---
+
 ## D12 · Browser model: export only the per-photo scorer, compare 3 kinds of INT8 on the real test pairs (1 Dec 2026)
 
 **Decision.** `python -m keepr.export` exports the Scorer s(x) of seed 0 (`results/baseline_effb0/20261129_effb0_s0/best.pt`) to ONNX (opset 17, input `input` [N,3,224,224], output `score` [N]), not the Siamese wrapper. The app scores each photo once and turns two scores into P(A preferred) = sigmoid((sA − sB) / T), with T = 1.49 from the seed's `metrics.json`, written to `keepr_scorer.json` next to the model. Every INT8 variant is scored on the 483 test pairs against PyTorch FP32 in the same run, so the accuracy drop is measured, not assumed. Which variant ships is filled in below once that run is back.

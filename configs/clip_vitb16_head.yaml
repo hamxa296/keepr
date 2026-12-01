@@ -1,26 +1,31 @@
-# E1 large baseline, cheap version (roadmap v1.1, E1).
-# Frozen CLIP ViT-B/16 image features cached once, small pairwise head trained on top.
-run_name: YYYYMMDD_clipb16head_s0
+# E1 large baseline, cheap version (roadmap v1.1, E1; tracker row 27; decisions D13).
+# Frozen CLIP ViT-B/16 image features cached once (D8), small pairwise head trained on top.
+#   python -m keepr.feat_head --config configs/clip_vitb16_head.yaml --feats-dir <keepr-feats> --seeds 0 1 2
+run_name: YYYYMMDD_clipb16head_mlp
 seed: 0
+output_dir: outputs
 
 data:
   pairs_csv: data/processed/pairs.csv
   feats: feats/clip_vitb16.npy
   feats_index: feats/clip_vitb16_index.csv
+  l2_normalize: true            # CLIP compares images by cosine, so normalise before standardising
 
 model:
   backbone: clip_vit_b16        # image encoder only, frozen
   pretrained: openai
   frozen: true
-  head: mlp                     # per-photo score s = head(f); P(A>B) = sigmoid(sA - sB)
+  head: mlp                     # mlp | linear. Per-photo score s = head(f); P(A>B) = sigmoid(sA - sB)
   head_hidden: 256
+  dropout: 0.2
 
 train:
-  epochs: 30
+  epochs: 30                    # best epoch picked by val pair accuracy
   batch_size: 256
   optimizer: adamw
   lr: 1.0e-3
   weight_decay: 1.0e-2
+  soft_labels: false
 
 eval:
   test_agreement_threshold: 0.7
