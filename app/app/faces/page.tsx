@@ -18,6 +18,9 @@ type Box = { x: number; y: number; w: number; h: number; score: number };
 // quarter of the short side), map the boxes back, and merge duplicates.
 const TILE_FRACTIONS = [1 / 2, 1 / 4];
 const TILE_OVERLAP = 0.25;
+// A zoomed-in tile of plain texture (curtain, wall, shirt) can fool BlazeFace at 50-66%, so tile
+// hits need a higher score than whole-photo hits. Real faces in tiles usually score above this.
+const TILE_MIN_SCORE = 0.8;
 
 function overlap(a: Box, b: Box) {
   const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
@@ -53,17 +56,17 @@ function tiles(w: number, h: number) {
 
 async function detectTiled(det: FaceDetector, img: ImageBitmap): Promise<Box[]> {
   const boxes: Box[] = [];
-  const collect = (src: ImageBitmap, ox: number, oy: number, k: number) => {
+  const collect = (src: ImageBitmap, ox: number, oy: number, k: number, minScore = 0) => {
     for (const d of det.detect(src).detections) {
       const b = d.boundingBox;
-      if (!b) continue;
+      if (!b || (d.categories[0]?.score ?? 0) < minScore) continue;
       boxes.push({ x: ox + b.originX * k, y: oy + b.originY * k, w: b.width * k, h: b.height * k, score: d.categories[0]?.score ?? 0 });
     }
   };
   collect(img, 0, 0, 1);
   for (const t of tiles(img.width, img.height)) {
     const crop = await createImageBitmap(img, t.x, t.y, t.s, t.s);
-    collect(crop, t.x, t.y, 1);
+    collect(crop, t.x, t.y, 1, TILE_MIN_SCORE);
     crop.close();
   }
   return mergeBoxes(boxes);

@@ -10,6 +10,8 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **Decision.** Run the detector on the whole photo plus overlapping square tiles (½ and ¼ of the short side, 25% overlap), at full resolution, then map boxes back and merge duplicates (intersection over the smaller box ≥ 0.5). On the same grid, 24 of 24 faces were found. The portrait still shows exactly 1 face.
 
+**Follow-up (same day).** On hamza's photos, the tiles produced false boxes at 50–66% on plain textures (curtains, a wall, a dark dress, a shirt). A zoomed-in patch of texture looks enough like a face to BlazeFace. Tile hits now need a score of at least 0.8, while whole-photo hits keep the 0.5 cutoff. The grid still scores 24 of 24, and 3 of hamza's 5 false-positive screenshots now show nothing. The other 2 are already zoomed-in crops, so they are harder than his real photos.
+
 **Alternatives.**
 - The BlazeFace full-range model. MediaPipe Tasks does not ship a ready-to-use version of it.
 - A bigger detector (RetinaFace or YOLO-face exported to ONNX). That's more accurate, but it's a new model to export, ship and time in the browser.
