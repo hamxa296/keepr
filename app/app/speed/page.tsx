@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { PageShell } from "@/components/page-shell";
 import { decode, isImage, toTensorData } from "@/lib/images";
-import { type Backend, DEFAULT_MODEL, createSession, hasWebGPU, run } from "@/lib/ort";
+import { type Backend, MODELS, SCORER, createSession, hasWebGPU, resizeFor, run } from "@/lib/ort";
 
 const N_PHOTOS = 50;
 const WARMUP = 3;
@@ -43,9 +43,9 @@ async function syntheticPhotos(n: number) {
 export default function Speed() {
   const [files, setFiles] = useState<File[]>([]);
   const [backend, setBackend] = useState<Backend>("wasm");
-  const [model, setModel] = useState(DEFAULT_MODEL);
+  const [model, setModel] = useState(SCORER.url);
   const [status, setStatus] = useState(
-    `Pick ${N_PHOTOS} photos (or run on ${N_PHOTOS} synthetic images). Placeholder model: MobileNetV3-Small.`,
+    `Pick ${N_PHOTOS} photos (or run on ${N_PHOTOS} synthetic images), then choose a model.`,
   );
   const [running, setRunning] = useState(false);
   const [history, setHistory] = useState<Stats[]>([]);
@@ -56,6 +56,7 @@ export default function Speed() {
       setStatus("Loading model…");
       const t0 = performance.now();
       const session = await createSession(model, backend);
+      const resize = resizeFor(model);
       const loadMs = performance.now() - t0;
 
       setStatus("Decoding photos…");
@@ -63,14 +64,14 @@ export default function Speed() {
         ? await Promise.all(files.slice(0, N_PHOTOS).map((f) => decode(f)))
         : await syntheticPhotos(N_PHOTOS);
 
-      for (let i = 0; i < WARMUP; i++) await run(session, toTensorData(bitmaps[i % bitmaps.length]));
+      for (let i = 0; i < WARMUP; i++) await run(session, toTensorData(bitmaps[i % bitmaps.length], 224, resize));
 
       const total: number[] = [];
       const infer: number[] = [];
       for (const [i, bmp] of bitmaps.entries()) {
         setStatus(`Timing photo ${i + 1} of ${bitmaps.length}…`);
         const a = performance.now();
-        const data = toTensorData(bmp);
+        const data = toTensorData(bmp, 224, resize);
         const b = performance.now();
         await run(session, data);
         const c = performance.now();
@@ -138,8 +139,21 @@ export default function Speed() {
           </select>
         </label>
         <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">
-          Model URL
-          <input value={model} disabled={running} onChange={(e) => setModel(e.target.value)} className="field" />
+          Model (pick one or type a URL)
+          <input
+            value={model}
+            list="models"
+            disabled={running}
+            onChange={(e) => setModel(e.target.value)}
+            className="field"
+          />
+          <datalist id="models">
+            {MODELS.map((m) => (
+              <option key={m.url} value={m.url}>
+                {m.label}
+              </option>
+            ))}
+          </datalist>
         </label>
         <button onClick={start} disabled={running} className="btn">
           {running ? "Running…" : files.length ? `Run on ${Math.min(files.length, N_PHOTOS)} photos` : "Run on synthetic images"}

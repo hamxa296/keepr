@@ -10,13 +10,15 @@ below the threshold. For feasibility week it holds the three role-C checks:
 |---|---|
 | `/faces` | Day 1: MediaPipe face detection on 20 of your own photos, boxes drawn on the faces |
 | `/onnx` | Day 1: "hello world" ONNX, a pretrained MobileNet running with onnxruntime-web |
-| `/speed` | Day 2: browser speed test, average ms per photo over 50 photos |
+| `/speed` | Day 2: browser speed test, average ms per photo over 50 photos (Day 3: pick the real model) |
+| `/rank` | Day 3: our trained scorer ranks a burst you pick and marks the Best photo |
 
 ## Run it
 
 ```bash
-# 1. Export the placeholder model (from the repo root, with the Python env from the main README)
-python scripts/export_mobilenet.py          # writes app/public/models/mobilenet_v3_small.onnx
+# 1. Export the models (from the repo root, with the Python env from the main README)
+python -m keepr.export                      # our scorer: FP32 + INT8 into app/public/models (D12)
+python scripts/export_mobilenet.py          # placeholder: app/public/models/mobilenet_v3_small.onnx
 
 # 2. Start the app
 cd app
@@ -34,7 +36,9 @@ None of these files, nor any `.onnx`, are committed.
 - The dev server sends COOP/COEP headers (`next.config.ts`), so onnxruntime-web runs
   multi-threaded wasm. That is what a real deployment would ship, so the speed test measures it.
 - `/speed` takes up to 50 photos; with none picked it runs on 50 synthetic images. The Model URL
-  field lets you point it at A's real export later (Day 3: `/models/<run>_int8.onnx`).
+  field lists the Keepr scorer variants and the placeholder, or takes any URL under `/models/`.
+- The static INT8 variants need calibration photos, so they only come from the Kaggle run
+  (`--pairs`, see `src/keepr/export.py`); copy them into `public/models/` to time them.
   It also offers WebGPU where the browser has it. Copy puts the row on the clipboard,
   tab-separated, ready to paste into the scorecard.
 - BlazeFace short range is tuned for faces within about 2 m of the camera (selfies, portraits).

@@ -6,6 +6,33 @@ export type Backend = "wasm" | "webgpu";
 
 export const DEFAULT_MODEL = "/models/mobilenet_v3_small.onnx";
 
+/** Models the demo pages can pick. `resize` is the short side before the centre crop: the
+ * placeholder uses the ImageNet recipe (256 then 224); our scorer was trained and evaluated with
+ * Resize(224) + CenterCrop(224) (src/keepr/data.py), so it must get exactly that. */
+export type ModelOption = { url: string; label: string; resize: number };
+
+export const MODELS: ModelOption[] = [
+  { url: "/models/keepr_scorer_int8_weights.onnx", label: "Keepr scorer, INT8 weights", resize: 224 },
+  { url: "/models/keepr_scorer_int8_static_minmax.onnx", label: "Keepr scorer, INT8 static (minmax)", resize: 224 },
+  { url: "/models/keepr_scorer_int8_static_percentile.onnx", label: "Keepr scorer, INT8 static (percentile)", resize: 224 },
+  { url: "/models/keepr_scorer_fp32.onnx", label: "Keepr scorer, FP32", resize: 224 },
+  { url: "/models/keepr_scorer_int8_dynamic.onnx", label: "Keepr scorer, INT8 dynamic", resize: 224 },
+  { url: DEFAULT_MODEL, label: "Placeholder MobileNetV3-Small", resize: 256 },
+];
+
+/** The scorer the app uses for ranking (chosen in decisions.md D12). */
+export const SCORER = MODELS[0];
+
+export const resizeFor = (url: string) => MODELS.find((m) => m.url === url)?.resize ?? 256;
+
+/** Preprocessing and temperature written next to the models by `python -m keepr.export`. */
+export type ScorerMeta = { run: string; size: number; resize: number; temperature: number | null };
+
+export async function loadScorerMeta(): Promise<ScorerMeta | null> {
+  const res = await fetch("/models/keepr_scorer.json");
+  return res.ok ? res.json() : null;
+}
+
 let ortPromise: Promise<typeof import("onnxruntime-web")> | null = null;
 
 export function loadOrt() {
@@ -26,7 +53,7 @@ export async function createSession(modelUrl: string, backend: Backend): Promise
   const res = await fetch(modelUrl);
   if (!res.ok) {
     throw new Error(
-      `Could not load ${modelUrl} (HTTP ${res.status}). Run \`python scripts/export_mobilenet.py\` from the repo root first.`,
+      `Could not load ${modelUrl} (HTTP ${res.status}). Run \`python -m keepr.export\` (Keepr scorer) or \`python scripts/export_mobilenet.py\` (placeholder) from the repo root first.`,
     );
   }
   const bytes = new Uint8Array(await res.arrayBuffer());

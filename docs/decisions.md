@@ -4,6 +4,25 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D12 · Browser model: export only the per-photo scorer, compare 3 kinds of INT8 on the real test pairs (1 Dec 2026)
+
+**Decision.** `python -m keepr.export` exports the Scorer s(x) of seed 0 (`results/baseline_effb0/20261129_effb0_s0/best.pt`) to ONNX (opset 17, input `input` [N,3,224,224], output `score` [N]), not the Siamese wrapper. The app scores each photo once and turns two scores into P(A preferred) = sigmoid((sA − sB) / T), with T = 1.49 from the seed's `metrics.json`, written to `keepr_scorer.json` next to the model. Every INT8 variant is scored on the 483 test pairs against PyTorch FP32 in the same run, so the accuracy drop is measured, not assumed. Which variant ships is filled in below once that run is back.
+
+**INT8 variants built (all ~4.3–4.9 MB vs 16 MB FP32):**
+- *Weights only* (`int8_weights`): int8 weights with a per-output-channel scale, FP32 maths. Smallest error (rounding of weights only), no calibration data.
+- *Dynamic* (`int8_dynamic`, ONNX Runtime `quantize_dynamic`): activations quantised on the fly. Turns convs into ConvInteger, which onnxruntime-web runs about 3–4× *slower* than FP32 (node wasm, 1 thread: 338 vs 92 ms) and with a large score error on test inputs. Kept only as a measured negative result.
+- *Static QDQ, per-channel* (`int8_static_minmax`, `int8_static_percentile`): weight and activation ranges from 300 train-split photos (never test). The textbook choice for convnets on server CPUs, but EfficientNet's depthwise convs and SiLU make it the lossiest kind of INT8 that still runs fast, and in wasm it was not faster than FP32 in our first check (92 vs 92 ms).
+
+**Why export only s(x).** For a burst of n photos the app needs n forward passes, not n(n−1)/2 pair passes, and the score is what the Bradley-Terry model already defines.
+
+**Preprocessing fix.** The app's tensor helper used the ImageNet recipe (short side 256, crop 224). Our model was trained and evaluated with short side 224, crop 224 (`src/keepr/data.py`). The Keepr models now use 224/224 in the app; only the MobileNet placeholder keeps 256.
+
+**Smoke checks (cloud box, not paper numbers).** ONNX FP32 matches PyTorch to 5e-6. All variants load and run in onnxruntime-web (Chromium, wasm). Cloud CPU timings swung 36–100 ms for the same model, so the speed number for the report comes from hamza's laptop `/speed` run.
+
+**Result (to fill in from the Kaggle run).** Test hi-agree accuracy per variant vs PyTorch FP32 (0.745 for seed 0), and which one the app ships.
+
+---
+
 ## D11 · Baseline checkpoints go in git (1 Dec 2026)
 
 **Decision.** The 3 baseline checkpoints (`results/baseline_effb0/<run>/best.pt`, 16 MB each) are committed to the repo, through a narrow `.gitignore` exception. Every other run output still stays out of git.
