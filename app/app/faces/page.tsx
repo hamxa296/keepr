@@ -11,6 +11,63 @@ const REMOTE_MODEL =
 const MAX_SIDE = 1024; // drawn preview size; detection runs on the same downscaled bitmap
 
 type Item = { name: string; faces: number; ms: number; dataUrl: string };
+type Box = { x: number; y: number; w: number; h: number; score: number };
+
+// BlazeFace sees the photo squashed to 128x128 px, so a face that is 5% of a group shot ends up
+// a few pixels wide and is missed. We also run it on overlapping zoomed-in tiles (half and a
+// quarter of the short side), map the boxes back, and merge duplicates.
+const TILE_FRACTIONS = [1 / 2, 1 / 4];
+const TILE_OVERLAP = 0.25;
+
+function overlap(a: Box, b: Box) {
+  const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const inter = ix * iy;
+  // intersection over the smaller box, so a face cut by a tile edge merges with the whole face
+  return inter / Math.max(1, Math.min(a.w * a.h, b.w * b.h));
+}
+
+function mergeBoxes(boxes: Box[]) {
+  const kept: Box[] = [];
+  for (const b of [...boxes].sort((p, q) => q.score - p.score)) {
+    if (kept.every((k) => overlap(k, b) < 0.5)) kept.push(b);
+  }
+  return kept;
+}
+
+function tiles(w: number, h: number) {
+  const out: { x: number; y: number; s: number }[] = [];
+  for (const f of TILE_FRACTIONS) {
+    const s = Math.round(Math.min(w, h) * f);
+    const step = Math.round(s * (1 - TILE_OVERLAP));
+    const xs = [];
+    for (let x = 0; x + s < w; x += step) xs.push(x);
+    xs.push(w - s);
+    const ys = [];
+    for (let y = 0; y + s < h; y += step) ys.push(y);
+    ys.push(h - s);
+    for (const y of ys) for (const x of xs) out.push({ x, y, s });
+  }
+  return out;
+}
+
+async function detectTiled(det: FaceDetector, img: ImageBitmap): Promise<Box[]> {
+  const boxes: Box[] = [];
+  const collect = (src: ImageBitmap, ox: number, oy: number, k: number) => {
+    for (const d of det.detect(src).detections) {
+      const b = d.boundingBox;
+      if (!b) continue;
+      boxes.push({ x: ox + b.originX * k, y: oy + b.originY * k, w: b.width * k, h: b.height * k, score: d.categories[0]?.score ?? 0 });
+    }
+  };
+  collect(img, 0, 0, 1);
+  for (const t of tiles(img.width, img.height)) {
+    const crop = await createImageBitmap(img, t.x, t.y, t.s, t.s);
+    collect(crop, t.x, t.y, 1);
+    crop.close();
+  }
+  return mergeBoxes(boxes);
+}
 
 export default function Faces() {
   const detector = useRef<FaceDetector | null>(null);
@@ -56,11 +113,18 @@ export default function Faces() {
         resizeHeight: Math.round(full.height * scale),
         resizeQuality: "high",
       });
-      full.close();
 
+      // Detect on the full-resolution photo (tiles keep detail), then scale boxes to the preview.
       const t0 = performance.now();
-      const { detections } = detector.current.detect(bmp);
+      const detections = (await detectTiled(detector.current, full)).map((b) => ({
+        x: b.x * scale,
+        y: b.y * scale,
+        w: b.w * scale,
+        h: b.h * scale,
+        score: b.score,
+      }));
       const ms = performance.now() - t0;
+      full.close();
 
       const canvas = document.createElement("canvas");
       canvas.width = bmp.width;
@@ -70,17 +134,15 @@ export default function Faces() {
       const stroke = Math.max(2, Math.round(bmp.width / 300));
       ctx.lineWidth = stroke;
       ctx.font = `${stroke * 6}px system-ui, sans-serif`;
-      for (const d of detections) {
-        const b = d.boundingBox;
-        if (!b) continue;
+      for (const b of detections) {
         ctx.strokeStyle = "#f97316";
-        ctx.strokeRect(b.originX, b.originY, b.width, b.height);
-        const label = `${Math.round((d.categories[0]?.score ?? 0) * 100)}%`;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        const label = `${Math.round(b.score * 100)}%`;
         const tw = ctx.measureText(label).width + stroke * 4;
         ctx.fillStyle = "#f97316";
-        ctx.fillRect(b.originX - stroke / 2, b.originY - stroke * 8, tw, stroke * 8);
+        ctx.fillRect(b.x - stroke / 2, b.y - stroke * 8, tw, stroke * 8);
         ctx.fillStyle = "#fff";
-        ctx.fillText(label, b.originX + stroke * 1.5, b.originY - stroke * 2);
+        ctx.fillText(label, b.x + stroke * 1.5, b.y - stroke * 2);
       }
       bmp.close();
       out.push({ name: file.name, faces: detections.length, ms, dataUrl: canvas.toDataURL("image/jpeg", 0.85) });

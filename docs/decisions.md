@@ -4,6 +4,20 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D10 · Face check scans the photo in zoomed-in tiles (1 Dec 2026)
+
+**Problem.** On hamza's own photos, `/faces` found zero faces in group shots with many people. BlazeFace short range squeezes the whole photo into a 128×128 input, so a face that is 3% of the photo's width ends up 3–4 px wide and is invisible to it. A synthetic 24-person grid (faces about 50 px in an 1800×1200 image) reproduced it: 0 of 24 faces found. A close-up portrait was fine.
+
+**Decision.** Run the detector on the whole photo plus overlapping square tiles (½ and ¼ of the short side, 25% overlap), at full resolution, then map boxes back and merge duplicates (intersection over the smaller box ≥ 0.5). On the same grid, 24 of 24 faces were found. The portrait still shows exactly 1 face.
+
+**Alternatives.**
+- The BlazeFace full-range model. MediaPipe Tasks does not ship a ready-to-use version of it.
+- A bigger detector (RetinaFace or YOLO-face exported to ONNX). That's more accurate, but it's a new model to export, ship and time in the browser.
+
+**Cost.** Detection takes about 1 s per photo instead of about 60 ms (around 30 detector calls per photo). That's fine for a feasibility check. For the real app, faces only need detecting once per photo, and the tile grid can shrink or run only when the whole-photo pass finds nothing.
+
+---
+
 ## D9 · Baseline seed 0 result; cut training to 4 epochs (29 Nov 2026)
 
 **Result (run 20261129_effb0_s0, commit fe35259, one T4, 10 epochs, about 42 min).** On test (official Phototriage val, 483 pairs):
