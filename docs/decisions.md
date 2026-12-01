@@ -18,6 +18,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 - Full CLIP fine-tune (`configs/clip_vitb16_finetune.yaml`). Stronger reference, but GPU hours; kept optional until after the 4 Dec decision.
 - Pick the head (linear vs MLP) on test. No: both are reported and the one we quote is chosen by val accuracy.
 
+**Result (1 Dec, Kaggle CPU run, 3 seeds, test = 290 high-agreement pairs).**
+
+| Run | Test hi-agree | Val acc (all pairs) | ECE raw → after T | ÷ best CLIP |
+|---|---|---|---|---|
+| CLIP ViT-B/16 + MLP head | 0.806 ± 0.026 | 0.670 | 0.080 → 0.081 | 1.000 |
+| CLIP ViT-B/16 + linear head | 0.794 ± 0.007 | 0.665 | 0.078 → 0.062 | 0.986 |
+| Frozen EffB0 + linear head | 0.734 ± 0.007 | 0.594 | 0.066 → 0.068 | 0.912 |
+| Frozen EffB0 + MLP head | 0.699 ± 0.028 | 0.616 | 0.107 → 0.055 | 0.867 |
+| Fine-tuned EffB0 (baseline, D9) | 0.730 ± 0.018 | 0.663 | 0.117 → 0.061 | 0.906 |
+
+**Reading.** (1) By the val rule the quoted heads are CLIP MLP and EffB0 MLP; the EffB0 linear head scores higher on test but val picks the MLP, so we report both and do not choose on test. (2) The fine-tuned student reaches 0.906 of the CLIP-head reference, below the 0.95 bar of H1, so the plan needs distillation or a stronger student to close it. (3) Fine-tuning EffB0 raises val accuracy a lot (0.594 to 0.663) but test hi-agree is no better than the frozen linear head (0.730 vs 0.734, within noise), so fine-tuning's benefit is not shown on the headline metric. (4) Temperature scaling does not help the CLIP MLP (0.080 to 0.081). (5) Frozen CLIP is a cheap reference, not a ceiling; a full CLIP fine-tune stays optional.
+
 **Caveat.** Frozen-feature CLIP is a lower bound on what CLIP can do. If our student beats it, H1 is only shown against this cheap version, and the paper must say so.
 
 ---
