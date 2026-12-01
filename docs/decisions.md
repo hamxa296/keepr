@@ -49,9 +49,9 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
-## D12 · Browser model: export only the per-photo scorer, compare 3 kinds of INT8 on the real test pairs (1 Dec 2026)
+## D12 · Browser model: per-photo scorer, INT8 weights-only (4.3 MB, no accuracy loss) (1 Dec 2026)
 
-**Decision.** `python -m keepr.export` exports the Scorer s(x) of seed 0 (`results/baseline_effb0/20261129_effb0_s0/best.pt`) to ONNX (opset 17, input `input` [N,3,224,224], output `score` [N]), not the Siamese wrapper. The app scores each photo once and turns two scores into P(A preferred) = sigmoid((sA − sB) / T), with T = 1.49 from the seed's `metrics.json`, written to `keepr_scorer.json` next to the model. Every INT8 variant is scored on the 483 test pairs against PyTorch FP32 in the same run, so the accuracy drop is measured, not assumed. Which variant ships is filled in below once that run is back.
+**Decision.** `python -m keepr.export` exports the Scorer s(x) of seed 0 (`results/baseline_effb0/20261129_effb0_s0/best.pt`) to ONNX (opset 17, input `input` [N,3,224,224], output `score` [N]), not the Siamese wrapper. The app scores each photo once and turns two scores into P(A preferred) = sigmoid((sA − sB) / T), with T = 1.49 from the seed's `metrics.json`, written to `keepr_scorer.json` next to the model. Every INT8 variant is scored on the 483 test pairs against PyTorch FP32 in the same run, so the accuracy drop is measured, not assumed. The result and the shipped variant are below.
 
 **INT8 variants built (all ~4.3–4.9 MB vs 16 MB FP32):**
 - *Weights only* (`int8_weights`): int8 weights with a per-output-channel scale, FP32 maths. Smallest error (rounding of weights only), no calibration data.
@@ -64,7 +64,22 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **Smoke checks (cloud box, not paper numbers).** ONNX FP32 matches PyTorch to 5e-6. All variants load and run in onnxruntime-web (Chromium, wasm). Cloud CPU timings swung 36–100 ms for the same model, so the speed number for the report comes from hamza's laptop `/speed` run.
 
-**Result (to fill in from the Kaggle run).** Test hi-agree accuracy per variant vs PyTorch FP32 (0.745 for seed 0), and which one the app ships.
+**Result (Kaggle CPU run, commit fd7ae67, 483 test pairs / 290 high-agreement, 1 Dec 2026).**
+
+| Variant | Size | Hi-agree acc | All pairs | ECE | Same pick as PyTorch | Mean \|score error\| |
+|---|---|---|---|---|---|---|
+| PyTorch FP32 | 16 MB | 0.741 | 0.654 | 0.069 | 100% | 0 |
+| ONNX FP32 | 16.0 MB | 0.741 | 0.654 | 0.069 | 100% | 3e-6 |
+| **INT8 weights only (shipped)** | **4.3 MB** | **0.752** | **0.663** | 0.087 | 94.6% | 0.18 |
+| INT8 static, percentile | 4.9 MB | 0.714 | 0.619 | 0.100 | 77.0% | 0.65 |
+| INT8 static, minmax | 4.9 MB | 0.624 | 0.565 | 0.137 | 57.1% | 3.41 |
+| INT8 dynamic | 4.3 MB | 0.452 | 0.462 | 0.147 | 52.2% | 3.49 |
+
+**Decision: the app ships INT8 weights-only.** It is 3.7× smaller with no accuracy loss (+1.0 point, i.e. 3 of 290 pairs, which is within noise, not a real gain). Its ECE goes up slightly (0.069 → 0.087), so the app keeps the temperature from FP32 and we re-check calibration if the app's confidence is reported in the paper. Full activation INT8 breaks this model: dynamic is at chance, minmax static loses 12 points, and even percentile static loses 3 points. This matches the known problem of quantising EfficientNet (depthwise convs, SiLU, wide activation ranges). Recovering it would need quantisation-aware training, and that is not worth it, because INT8 maths is not faster in onnxruntime-web anyway.
+
+*Note:* PyTorch FP32 scores 0.741 here vs 0.745 in the training run's `metrics.json`. That is 1 pair of 290, from fp16 autocast at training-time inference vs FP32 here. The 0.741 is the right reference for the export comparison.
+
+**For the paper:** "the deployed model is INT8 (weights), 4.3 MB, with test accuracy unchanged vs FP32; activation quantisation (static/dynamic PTQ) cost 3–29 points". This is a useful negative result for H-on-device.
 
 ---
 
