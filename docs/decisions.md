@@ -77,6 +77,8 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **Decision: the app ships INT8 weights-only.** It is 3.7× smaller with no accuracy loss (+1.0 point, i.e. 3 of 290 pairs, which is within noise, not a real gain). Its ECE goes up slightly (0.069 → 0.087), so the app keeps the temperature from FP32 and we re-check calibration if the app's confidence is reported in the paper. Full activation INT8 breaks this model: dynamic is at chance, minmax static loses 12 points, and even percentile static loses 3 points. This matches the known problem of quantising EfficientNet (depthwise convs, SiLU, wide activation ranges). Recovering it would need quantisation-aware training, and that is not worth it, because INT8 maths is not faster in onnxruntime-web anyway.
 
+**Browser speed (hamza's laptop, `/speed`, wasm multi-threaded, 50 synthetic photos, 1 Dec 2026).** INT8 weights-only: **63.2 ms per photo** on average including resize and normalisation (51.1 ms inference only, median 63.9, p95 73.7). That is within the checklist target of 100 ms, and about 3× the 21.7 ms of the MobileNetV3-Small placeholder (EfficientNet-B0 does about 7× more compute). A 20-photo burst is scored in about 1.3 s.
+
 *Note:* PyTorch FP32 scores 0.741 here vs 0.745 in the training run's `metrics.json`. That is 1 pair of 290, from fp16 autocast at training-time inference vs FP32 here. The 0.741 is the right reference for the export comparison.
 
 **For the paper:** "the deployed model is INT8 (weights), 4.3 MB, with test accuracy unchanged vs FP32; activation quantisation (static/dynamic PTQ) cost 3–29 points". This is a useful negative result for H-on-device.
