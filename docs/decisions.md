@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D11 · Baseline checkpoints go in git (1 Dec 2026)
+
+**Decision.** The 3 baseline checkpoints (`results/baseline_effb0/<run>/best.pt`, 16 MB each) are committed to the repo, through a narrow `.gitignore` exception. Every other run output still stays out of git.
+
+**Why.** Teammates need a checkpoint for the Day 3 ONNX export. Getting it from git takes a `git pull`, with no Kaggle sharing step. Each file is far below GitHub's 100 MB limit.
+
+**Alternatives.** Kaggle only (`hamxa296/keepr-checkpoints`, which stays up as a copy), or Git LFS (an extra tool for everyone to install).
+
+**Cost.** About 49 MB stays in the git history for good. Don't commit future checkpoints the same way without thinking: the history only grows.
+
+---
+
 ## D10 · Face check scans the photo in zoomed-in tiles (1 Dec 2026)
 
 **Problem.** On hamza's own photos, `/faces` found zero faces in group shots with many people. BlazeFace short range squeezes the whole photo into a 128×128 input, so a face that is 3% of the photo's width ends up 3–4 px wide and is invisible to it. A synthetic 24-person grid (faces about 50 px in an 1800×1200 image) reproduced it: 0 of 24 faces found. A close-up portrait was fine.

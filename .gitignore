@@ -33,3 +33,6 @@ app/.next/
 .env
 .env.*
 outputs/
+
+# Exception: baseline checkpoints are small (16 MB) and shared via git so teammates can export them (D11)
+!results/baseline_effb0/*/best.pt

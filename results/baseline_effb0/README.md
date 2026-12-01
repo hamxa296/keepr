@@ -14,5 +14,7 @@ Each run folder has:
 | `reliability.png`, `reliability_scaled.png` | calibration plots before and after temperature scaling |
 | `risk_coverage.png` | accuracy vs how many pairs the model is allowed to answer |
 
-Checkpoints (`best.pt`, 16 MB each) and prediction CSVs are not in git (see `.gitignore`).
-They live in the shared Drive folder, in `seeds12.zip`.
+| `best.pt` | the trained weights from the best val epoch (16 MB), for the ONNX export (D11) |
+
+Prediction CSVs are not in git; they are in the private Kaggle dataset `hamxa296/keepr-preds`.
+The checkpoints are also in `hamxa296/keepr-checkpoints` on Kaggle.
