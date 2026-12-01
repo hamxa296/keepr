@@ -1,0 +1,24 @@
+data:
+  feats: feats/efficientnet_b0.npy
+  feats_index: feats/efficientnet_b0_index.csv
+  l2_normalize: false
+  pairs_csv: data/processed/pairs.csv
+eval:
+  ece_bins: 15
+  test_agreement_threshold: 0.7
+model:
+  backbone: efficientnet_b0
+  dropout: 0.2
+  frozen: true
+  head: mlp
+  head_hidden: 256
+output_dir: outputs/feat_heads
+run_name: 20261201_effb0head_mlp
+seed: 1
+train:
+  batch_size: 256
+  epochs: 30
+  lr: 0.001
+  optimizer: adamw
+  soft_labels: false
+  weight_decay: 0.01
