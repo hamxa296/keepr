@@ -1,0 +1,34 @@
+# Baseline student + VLM-teacher distillation (roadmap, Method: L = L_human + lambda * w * BCE(., p_teacher)).
+# Identical to baseline_effb0.yaml except train.distill, so any difference comes from the teacher.
+run_name: YYYYMMDD_effb0kd_s0
+seed: 0
+output_dir: outputs          # on Kaggle: /kaggle/working/outputs
+
+data:
+  pairs_csv: data/processed/pairs.csv
+  image_root: data/raw/phototriage-256   # on Kaggle: /kaggle/input/phototriage-256
+  image_size: 224
+  num_workers: 2
+  limit: null
+
+model:
+  backbone: efficientnet_b0
+  pretrained: true
+
+train:
+  epochs: 4
+  batch_size: 32
+  optimizer: adamw
+  lr: 1.0e-4
+  weight_decay: 1.0e-2
+  amp: true
+  soft_labels: false
+  distill:
+    teacher_csv: teacher/qwen7b_train.csv   # from `python -m keepr.teacher label --split train`
+    lambda: 0.5            # weight of the distillation term; tune on val (0.25 / 0.5 / 1.0)
+    min_conf: 0.2          # drop pairs where the teacher is near 50/50 (w = 1 - H(p)/log 2)
+    min_mass: 0.5          # drop pairs where the VLM barely answered "A"/"B" at all
+
+eval:
+  test_agreement_threshold: 0.7
+  ece_bins: 15

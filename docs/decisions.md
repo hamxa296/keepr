@@ -4,6 +4,23 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D14 · VLM teacher and confidence-weighted distillation: code ready, not run yet (3 Dec 2026)
+
+**Decision.** Two pieces, both following the roadmap's Method section:
+- `python -m keepr.teacher label` asks a VLM (default Qwen2.5-VL-7B-Instruct, fp16, `device_map="auto"` over T4 ×2; `--load-4bit` for one T4) about each pair **in both orders**. It reads the next-token logits of "A" and "B" instead of generating text and saves `pair_id, p_ab, p_ba, seconds` (the `teacher/` contract) plus `mass_ab`/`mass_ba`, the probability share that landed on "A" or "B" at all. It appends after every pair, so a timed-out session resumes. `python -m keepr.teacher report` gives the flip-test numbers on CPU: accuracy (orders averaged), flip rate, first-shown-wins rate, accuracy on order-consistent pairs (gate ≥ 0.60), and correlation with vote_frac.
+- `train.distill` in the config (`configs/distill_effb0.yaml`) adds λ · mean(w · BCE(σ(sA − sB), p^T)) to the human loss, with p^T = (p_ab + p_ba)/2 and w = 1 − H(p^T)/log 2. Pairs below `min_conf` or `min_mass`, or without a teacher label, get w = 0. With no `teacher_csv` the loss is unchanged, so existing configs and runs are unaffected.
+
+**Order of work.** (1) Time 20 val pairs. (2) Label 300–500 val pairs and run `report`; if accuracy on order-consistent pairs is below 0.60, drop the teacher, as the checklist says. (3) Only if it passes: label the 10,940 train pairs (cost measured in step 1 decides 7B vs 3B and the image budget `--max-pixels`). (4) Train 3 seeds with `configs/distill_effb0.yaml` and compare with the baseline (0.730 ± 0.018) and the H1 bar (0.95 × 0.806 ≈ 0.766). Tune λ on val only.
+
+**Alternatives.**
+- Generate the answer text and parse "A"/"B". It gives a hard label only, no probability and no confidence weight.
+- Ask once per pair. Position bias then goes straight into the labels (D13 cites up to 77.5% order-driven verdicts for a 4B VLM).
+- Distil from the frozen CLIP head (0.806 test hi-agree) instead. It is cheap, but it is a different method from the paper's VLM teacher; the same `train.distill` code accepts any CSV with `pair_id, p_ab, p_ba`, so it can be an ablation.
+
+**Tested (mock data, CPU).** A stand-in VLM with a built-in position bias: the report shows the bias (first-shown-wins 0.83, flip rate 0.67), resuming after simulated failures works, and training with `train.distill` runs and logs the distillation loss separately. Nothing has run on the real VLM yet.
+
+---
+
 ## D13 · Rows 27–28: Bradley-Terry heads on cached frozen features, linear and MLP, 3 seeds (1 Dec 2026)
 
 **Decision.** `python -m keepr.feat_head` trains a per-photo scorer on top of the cached features from D8 (no images, CPU only). P(A preferred) = sigmoid(s(fA) − s(fB)), the same setup as the fine-tuned baseline (D5). Two heads: `linear` (logistic regression on fA − fB) and `mlp` (one hidden layer of 256, GELU, dropout 0.2). Features are standardised with the mean/std of training images only; CLIP features are L2-normalised first. AdamW, lr 1e-3, 30 epochs, best epoch by val pair accuracy. `scripts/run_feat_heads.sh` runs {CLIP ViT-B/16, EfficientNet-B0} × {linear, mlp} × seeds 0–2, scores every run with `evaluate.py` (T fitted on val) and `python -m keepr.summarize` prints mean ± std next to the baseline, with each family's accuracy ÷ the best CLIP family.

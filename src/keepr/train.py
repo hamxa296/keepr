@@ -66,6 +66,28 @@ def pair_loss(logit, label, vote, soft: bool):
     return F.binary_cross_entropy_with_logits(logit.float(), vote if soft else label)
 
 
+def distill_loss(logit, p_teacher, weight):
+    """Confidence-weighted distillation: mean over the batch of w * BCE(sigmoid(sA - sB), p_teacher).
+    Pairs without a usable teacher label have w = 0 and contribute nothing."""
+    bce = F.binary_cross_entropy_with_logits(logit.float(), p_teacher, reduction="none")
+    return (weight * bce).mean()
+
+
+def load_distill_targets(train_df, dcfg: dict) -> tuple[torch.Tensor, torch.Tensor]:
+    """Teacher probability and weight for every train row (same order as train_df)."""
+    from keepr.teacher import load_teacher
+    t = load_teacher(dcfg["teacher_csv"], dcfg.get("min_conf", 0.0), dcfg.get("min_mass", 0.0))
+    m = train_df[["pair_id"]].merge(t, on="pair_id", how="left")
+    p = m["p_teacher"].fillna(0.5).to_numpy(np.float32)
+    w = m["weight"].fillna(0.0).to_numpy(np.float32)
+    print(f"distill: teacher {dcfg['teacher_csv']}, lambda={dcfg.get('lambda', 0.5)}, "
+          f"min_conf={dcfg.get('min_conf', 0.0)}: {int((w > 0).sum())}/{len(w)} train pairs have a "
+          f"teacher label (mean weight {w[w > 0].mean() if (w > 0).any() else 0:.3f})", flush=True)
+    if not (w > 0).any():
+        raise SystemExit("distillation is on but no train pair has a usable teacher label")
+    return torch.from_numpy(p), torch.from_numpy(w)
+
+
 @torch.no_grad()
 def predict(model, loader, device, amp: bool) -> tuple[np.ndarray, np.ndarray]:
     model.eval()
@@ -135,15 +157,24 @@ def main(argv=None):
 
     log_path = os.path.join(out_dir, "log.csv")
     soft = t.get("soft_labels", False)
+    dcfg = t.get("distill") or {}
+    distill_on = bool(dcfg.get("teacher_csv"))
+    if distill_on:
+        p_teach, w_teach = load_distill_targets(train_df, dcfg)
+        lam = float(dcfg.get("lambda", 0.5))
     for epoch in range(start_epoch, t["epochs"]):
         model.train()
-        t0, tot, n = time.time(), 0.0, 0
-        for a, b, y, v, _ in train_dl:
+        t0, tot, tot_kd, n = time.time(), 0.0, 0.0, 0
+        for a, b, y, v, i in train_dl:
             a, b = a.to(device, non_blocking=True), b.to(device, non_blocking=True)
             y, v = y.to(device), v.to(device)
             with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
                 logit = model(a, b)
             loss = pair_loss(logit, y, v, soft)
+            if distill_on:  # L = L_human + lambda * L_distill (roadmap, Method)
+                kd = distill_loss(logit, p_teach[i].to(device), w_teach[i].to(device))
+                loss = loss + lam * kd
+                tot_kd += kd.item() * len(y)
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.step(opt)
@@ -156,7 +187,8 @@ def main(argv=None):
         val_loss = F.binary_cross_entropy_with_logits(
             torch.tensor(logits), torch.tensor(val_df.iloc[idx]["label"].values, dtype=torch.float32)).item()
         dt = time.time() - t0
-        print(f"epoch {epoch} train_loss {tot / max(n, 1):.4f} val_loss {val_loss:.4f} "
+        kd_msg = f" distill_loss {tot_kd / max(n, 1):.4f}" if distill_on else ""
+        print(f"epoch {epoch} train_loss {tot / max(n, 1):.4f}{kd_msg} val_loss {val_loss:.4f} "
               f"val_acc {val_acc:.4f} {dt:.0f}s", flush=True)
         new_log = not os.path.exists(log_path)
         with open(log_path, "a", newline="") as f:
