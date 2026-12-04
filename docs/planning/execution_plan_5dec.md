@@ -1,6 +1,6 @@
 # Keepr: execution plan for Sat 5 Dec 2026 (start 07:00 PKT)
 
-Written Fri 4 Dec 2026 night, for the all-day session. Deadline for the project: 13 Dec. Go/no-go checkpoint: 12 Dec, student val pair accuracy ≥ 0.70.
+Written Fri 4 Dec 2026 night, for the all-day session. Version 1.1 (hamza's answers added). Deadline for the project: 13 Dec. Go/no-go checkpoint: 12 Dec, student val pair accuracy ≥ 0.70.
 
 Where we stand (from `results/results_sheet.csv` and D14):
 - Baseline EfficientNet-B0 student: test high-agreement 0.730 ± 0.018, val 0.663 (below the 0.70 target).
@@ -72,17 +72,14 @@ Stop rule: if no run reaches val ≥ 0.70 by the end of Block 3, the 12 Dec chec
 22. Log every failure and surprise in `docs/decisions.md` (RESULTS LOG RULE). Build 20 min.
 23. Friday decision recorded (row 40). Human decision. Claude writes it up.
 
-## Needed from hamza before 07:00
+## Inputs from hamza (answered Fri night)
 
-1. **Upload `qwen7b_train.csv` to Kaggle as a private dataset**, and attach it to the launcher along with `hamxa296/phototriage-keepr`. The file name must stay `qwen7b_train.csv`. Without it steps 2-3 cannot run. The file is also in the project folder as an upload.
-2. **Choose the Kaggle route.** The cloud cannot reach kaggle.com and the Kaggle connector is unauthenticated. Options:
-   - (a) Remote Control on your laptop (Kaggle CLI there). The laptop must stay on. I start the runs and read the output.
-   - (b) You click "Save & Run All" and paste the output, as in `next_steps.md`.
-   Recommendation: (a), so I can run the queue without waiting for you. If the laptop is off, we fall back to (b).
-3. **Confirm the lambda for distillation.** The seed 0 `none` run used `lambda=0.5`. The config default is `lambda=1.0`. The command in `next_steps.md` uses 0.5 to match seed 0. Confirm or change it.
-4. **Confirm where commits go.** Your standing rule is main, no Claude attribution. The repo's branch rule is `claude/project-thread-q6or32`. I can push this doc to the branch now and you merge it, or I can push to main if you confirm.
-5. **Teammates:** B owns the face check hand-labels (row 36), the phone-photo protocol (row 22), and the friends' consent. C owns the burst badge and screenshots. These cannot be done by Claude.
-6. **Sheet edits:** you update the Owner and Status cells. I will tell you each row and value as we start or finish it.
+1. Teacher CSV is on Kaggle as **`hamxa296/keepr-qwen7b`**. Every distillation run attaches it together with `hamxa296/phototriage-keepr`. The launcher command finds `qwen7b_train.csv` anywhere under `/kaggle/input`, and the log must print `teacher=...` or the run doesn't count.
+2. Kaggle route: **Remote Control session on hamza's laptop** (the `keepr` folder is already set up there, Kaggle CLI signed in). The laptop must stay on. Fallback if it is off: hamza runs and pastes output.
+3. Distillation λ = **0.5** for seeds 1 and 2, the same as seed 0, so the 3 seeds are comparable (D15).
+4. Commits go straight to **main**, authored as Hamza Arif, no Claude attribution.
+5. Teammates (unchanged): B owns the face check hand-labels and the friends' consent; B and C each still rerun one training job.
+6. Sheet edits are hamza's. Claude names the row and value at each start and finish.
 
 ## Risks
 

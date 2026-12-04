@@ -4,6 +4,14 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D15 · Distillation seeds 1-2 use λ = 0.5; the Qwen teacher is strongly position-biased (4 Dec 2026)
+
+**Decision.** Distillation seeds 1 and 2 run with `weighting=none`, `lambda=0.5`, `T_teacher=1.39`, the same settings as seed 0 (`20261204_effb0kd_none_s0`). The teacher CSV is attached from the Kaggle dataset `hamxa296/keepr-qwen7b`.
+
+**Why 0.5, not the config default 1.0.** Seed 0 already used 0.5. Changing λ now would mix two changes across seeds, so the 3-seed mean ± std would not measure one setting. λ is not tuned yet; if distillation is kept, λ gets tuned on val afterwards.
+
+**Finding (failure to note).** On all 10,940 train pairs, Qwen2.5-VL-7B gives the same answer in both orders on only 7.3% of pairs. It picks the photo shown second 96% of the time (mean p_ab 0.23, mean p_ba 0.77). Order averaging cancels this bias, but little content signal is left (mean entropy weight 0.055 in seed 0). This is the most likely reason distillation has not improved accuracy. Consequence: the CLIP-head teacher (0.806 test, cross-fit by series) moves up in the plan for 5 Dec.
+
 ## D14 · VLM teacher and confidence-weighted distillation: one seed run, no accuracy gain shown (3–4 Dec 2026)
 
 **Decision.** Two pieces, both following the roadmap's Method section:
