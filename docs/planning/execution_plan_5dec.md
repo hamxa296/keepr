@@ -6,7 +6,8 @@ Where we stand (from `results/results_sheet.csv` and D14):
 - Baseline EfficientNet-B0 student: test high-agreement 0.730 ± 0.018, val 0.663 (below the 0.70 target).
 - VLM-teacher distillation, seed 0 (`none` weighting): val 0.663, test 0.679. Distillation has not helped yet.
 - Seed 1 of distillation was never run with the teacher (teacher CSV not found on Kaggle). It is logged as a baseline rerun, not a distillation run.
-- Teacher CSV `qwen7b_train.csv` checked on Fri night: 10,940 rows, one row per train pair, no blanks, no duplicate ids. Column meanings match `src/keepr/teacher.py` (`p_ab` = P(img_a better) with img_a shown first; `p_ba` = the same with img_b shown first). About 93% of pairs are order-consistent under a 0.5 cut. Median seconds per pair 1.8; total about 5.5 GPU-hours of teacher time (already done, not repeated).
+- Teacher CSV `qwen7b_train.csv` checked on Fri night: 10,940 rows, one row per train pair, no blanks, no duplicate ids. Column meanings match `src/keepr/teacher.py` (`p_ab` = P(img_a better) with img_a shown first; `p_ba` = the same with img_b shown first). Median seconds per pair 1.8; total about 5.5 GPU-hours of teacher time (already done, not repeated).
+- **Position bias in the teacher.** Using the repo's definition (`(p_ab > 0.5) == (p_ba > 0.5)`), only 7.3% of train pairs are order-consistent. The teacher picks whichever photo is shown *second* 96% of the time (mean `p_ab` 0.23, mean `p_ba` 0.77). This matches the 7% gate pass rate on the val probe. Order averaging in `teacher_logit` cancels the bias, but very little content signal is left (mean entropy weight 0.055 in the seed-0 run). This is a likely reason distillation has not helped, not a proven one. It raises the priority of step 9 (CLIP-head teacher).
 
 ## Sheet: tasks still open (read Fri night, read-only)
 
@@ -47,7 +48,7 @@ Each step is a small code change, a CPU unit test, then one GPU run. Report each
 6. Pair-consistent augmentation: same crop and flip for img_a and img_b (`src/keepr/data.py`). Build 45 min. GPU 30 min.
 7. Soft labels (train on `vote_frac`, flag `train.soft_labels=true` already exists). Build 15 min. GPU 30 min.
 8. Gentler fine-tuning: backbone lr 1e-5, head lr 1e-4, 2-3 epochs, early blocks frozen. Build 20 min (config only, needs a freeze option, 30 min). GPU 20 min.
-9. CLIP-head teacher (0.806 test) cross-fit by series, k=5 folds, to replace the VLM as teacher. Build 90 min. Runs on CPU or a short GPU job (minutes). Only if 6-8 leave val below 0.70.
+9. CLIP-head teacher (0.806 test) cross-fit by series, k=5 folds, to replace the VLM as teacher. Build 90 min. Runs on CPU from `keepr-feats` (minutes), then one GPU distillation run. Given the VLM's position bias (see top), I'd start building this in parallel with 6-8 rather than wait.
 10. Input size 288 or 320. Config change, 10 min. GPU 40 min each.
 11. Stronger backbone. Not planned for Saturday; only if 6-10 all fail.
 
@@ -63,7 +64,7 @@ Stop rule: if no run reaches val ≥ 0.70 by the end of Block 3, the 12 Dec chec
 18. Phone-photo protocol and Label Studio setup (B). Build 30 min for the protocol draft. Consent asks to 5 friends are human.
 
 ### Block 5: app (C)
-19. Burst grouping (cosine similarity on the embeddings) with a "Best" badge from the real model (`app/`). Build 2 h, plus a local test against the real INT8 model (`public/`, 4.3 MB). CPU only.
+19. Burst grouping (cosine similarity on the embeddings) with a "Best" badge from the real model (`app/`). Build 2 h, plus a local test against the real INT8 model (4.3 MB). The .onnx is not in git under `app/public/`, so the test needs the file from `keepr-checkpoints` or your laptop. CPU only.
 20. App screenshots (3) with Playwright at deviceScaleFactor 2, plus the browser speed number (63.2 ms, re-measure after step 19). Build 60 min.
 
 ### Block 6: close-out (after the runs)
