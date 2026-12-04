@@ -4,7 +4,7 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
-## D14 · VLM teacher and confidence-weighted distillation: probe passed, train labels running (3–4 Dec 2026)
+## D14 · VLM teacher and confidence-weighted distillation: one seed run, no accuracy gain shown (3–4 Dec 2026)
 
 **Decision.** Two pieces, both following the roadmap's Method section:
 - `python -m keepr.teacher label` asks a VLM (default Qwen2.5-VL-7B-Instruct, fp16, `device_map="auto"` over T4 ×2; `--load-4bit` for one T4) about each pair **in both orders**. It reads the next-token logits of "A" and "B" instead of generating text and saves `pair_id, p_ab, p_ba, seconds` (the `teacher/` contract) plus `mass_ab`/`mass_ba`, the probability share that landed on "A" or "B" at all. It appends after every pair, so a timed-out session resumes. `python -m keepr.teacher report` gives the flip-test numbers on CPU: accuracy (orders averaged), flip rate, first-shown-wins rate, accuracy on order-consistent pairs (gate ≥ 0.60), and correlation with vote_frac.
@@ -24,6 +24,26 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 - Even calibrated, most teacher answers are close to 50/50: mean w = 0.053, and only 32/500 pairs reach w ≥ 0.2 (accuracy 0.94 on those). So the planned `min_conf: 0.2` would discard ~94% of pairs; it is now 0.
 - Because w is so small, the roadmap's entropy weighting makes the teacher term weak. `distill.weighting: none` (w = 1 for every pair; the soft target alone carries the uncertainty) is added as the alternative. Run both on the two GPUs (`entropy` with λ = 1, `none` with λ = 0.5), pick on val, then 3 seeds of the winner.
 - Next to the frozen CLIP head (0.806 test hi-agree), this teacher is weaker (0.755 val hi-agree), so the CLIP-head teacher ablation above is worth a run if the VLM teacher does not help.
+
+**Train labels (4 Dec).** All 10,940 train pairs labelled, 0 failures, 1.77 s/pair (≈5.4 h on T4 ×2). The numbers match the val probe: accuracy 0.669 (high-agreement 0.750), first-shown-wins 0.036, flip rate 0.927, 800 order-consistent pairs at 0.905, correlation with vote_frac 0.49.
+
+**Distillation, seed 0 (4 Dec, 4 epochs, both variants in parallel on T4 ×2, about 42 min).**
+
+| Run | val acc (all) | test hi-agree | test all | ECE raw → scaled | T |
+|---|---|---|---|---|---|
+| Baseline, 3 seeds (D9) | 0.657–0.673 | 0.730 ± 0.018 | 0.647 | 0.117 → 0.061 | 2.12 |
+| KD entropy, λ = 1 | 0.660 | 0.679 | 0.632 | 0.038 → 0.029 | 1.04 |
+| KD none, λ = 0.5 | 0.663 | 0.679 | 0.638 | 0.044 → 0.059 | 0.73 |
+
+**Reading.**
+- Val accuracy is unchanged (inside the baseline's 0.657–0.673 range), and val would pick `none` by 0.003, which is a tie.
+- Test hi-agree is 0.679 for both (197/290), below the baseline mean, but one seed on 290 pairs has a sampling error of about ±0.027, and seed 0's baseline was a 10-epoch run, so there is no clean 4-epoch seed-0 comparison yet. Conclusion so far: **no accuracy gain shown; a loss is not established either.** H1 (≥ 0.766) is not reached.
+- Calibration does change: raw test ECE falls from 0.117 (baseline mean) to 0.038–0.044, and the fitted temperature moves from about 2 to about 1, so the teacher term mainly stops the student from becoming overconfident. One seed only.
+- Likely reason for no accuracy gain: on high-agreement pairs the teacher (0.75) is barely better than the student (0.73), every train pair already has a human label, and most teacher answers are close to 50/50.
+
+**Seed 1 attempt (4 Dec): distillation did not run.** `20261204_effb0kd_none_s1` found no `qwen7b_train.csv` under `/kaggle/input` (the teacher dataset was not attached), so `teacher_csv` was empty and `train.py` trained without the teacher: no `distill:` line, no `distill_loss`. It is in effect a 4-epoch baseline seed-1 rerun, and it matches `20261129_effb0_s1` to within 0.001 on every metric (val 0.657, test hi-agree 0.710, ECE 0.141 → 0.079, T 2.27), so training on Kaggle is reproducible for a fixed seed. Distillation seed 1 still has to be run; the launcher command now checks that the teacher CSV was found before training.
+
+**Next.** (1) Seeds 1 and 2 of `none`, plus the pending 4-epoch seed-0 baseline, to turn the one-seed result into a 3-seed comparison. (2) If it stays flat, the CLIP-head teacher (0.806) is the stronger candidate; its train-pair predictions must be cross-fitted (k folds by series) so the teacher is not scoring pairs it was trained on.
 
 **Tested (mock data, CPU).** A stand-in VLM with a built-in position bias: the report shows the bias (first-shown-wins 0.83, flip rate 0.67), resuming after simulated failures works, and training with `train.distill` runs and logs the distillation loss separately. Nothing has run on the real VLM yet.
 
