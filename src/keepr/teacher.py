@@ -38,9 +38,30 @@ OUT_COLUMNS = ["pair_id", "p_ab", "p_ba", "seconds", "mass_ab", "mass_ba"]
 
 
 # ----------------------------------------------------------------------------- teacher maths
-def teacher_prob(p_ab, p_ba):
-    """Order-averaged teacher probability that img_a is better (cancels position bias)."""
-    return (np.asarray(p_ab, float) + np.asarray(p_ba, float)) / 2
+def _logit(p):
+    p = np.clip(np.asarray(p, float), 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+def teacher_logit(p_ab, p_ba):
+    """Order-averaged teacher log-odds that img_a is better. If the VLM adds a fixed bonus b to
+    whichever photo it sees first (logit p_ab = d + b, logit p_ba = d - b), the average is exactly d,
+    so position bias cancels. Same verdicts as averaging probabilities, but it keeps the scale."""
+    return (_logit(p_ab) + _logit(p_ba)) / 2
+
+
+def teacher_prob(p_ab, p_ba, temperature=1.0):
+    """Order-averaged, temperature-calibrated teacher probability that img_a is better."""
+    return 1 / (1 + np.exp(-teacher_logit(p_ab, p_ba) / temperature))
+
+
+def fit_temperature(p_ab, p_ba, vote_frac):
+    """T minimising soft BCE between sigmoid(logit / T) and the human vote share (fit on val only)."""
+    z, v = teacher_logit(p_ab, p_ba), np.asarray(vote_frac, float)
+    grid = np.exp(np.linspace(np.log(0.1), np.log(20), 400))
+    nll = [-np.mean(v * np.log(np.clip(q, 1e-6, 1)) + (1 - v) * np.log(np.clip(1 - q, 1e-6, 1)))
+           for q in (1 / (1 + np.exp(-z / t)) for t in grid)]
+    return float(grid[int(np.argmin(nll))])
 
 
 def teacher_confidence(p):
@@ -50,12 +71,17 @@ def teacher_confidence(p):
     return 1 - h / math.log(2)
 
 
-def load_teacher(path, min_conf=0.0, min_mass=0.0):
-    """pair_id -> (p_teacher, weight). Pairs below min_conf or min_mass get weight 0."""
+def load_teacher(path, min_conf=0.0, min_mass=0.0, temperature=1.0, weighting="entropy"):
+    """pair_id -> (p_teacher, weight). weighting="entropy" uses w = 1 - H(p)/log 2 (LEAF);
+    "none" gives every usable pair w = 1 (the soft target alone carries the uncertainty).
+    Pairs below min_conf (on the entropy weight) or min_mass get weight 0."""
+    if weighting not in ("entropy", "none"):
+        raise SystemExit(f"distill.weighting must be 'entropy' or 'none', not {weighting!r}")
     t = pd.read_csv(path, dtype={"pair_id": str}).dropna(subset=["p_ab", "p_ba"])
-    t["p_teacher"] = teacher_prob(t["p_ab"], t["p_ba"])
-    t["weight"] = teacher_confidence(t["p_teacher"])
-    keep = t["weight"] >= min_conf
+    t["p_teacher"] = teacher_prob(t["p_ab"], t["p_ba"], temperature)
+    conf = teacher_confidence(t["p_teacher"])
+    t["weight"] = conf if weighting == "entropy" else 1.0
+    keep = conf >= min_conf
     if "mass_ab" in t and min_mass > 0:
         keep &= (t["mass_ab"] >= min_mass) & (t["mass_ba"] >= min_mass)
     t.loc[~keep, "weight"] = 0.0
@@ -164,7 +190,8 @@ def teacher_report(teacher_csv, pairs_csv, min_conf=0.0):
     if m.empty:
         raise SystemExit("no teacher pair_id matches pairs.csv")
     m["p"] = teacher_prob(m["p_ab"], m["p_ba"])
-    m["w"] = teacher_confidence(m["p"])
+    temp = fit_temperature(m["p_ab"], m["p_ba"], m["vote_frac"])
+    m["w"] = teacher_confidence(teacher_prob(m["p_ab"], m["p_ba"], temp))
     pred = (m["p"] > 0.5).astype(int)
     consistent = (m["p_ab"] > 0.5) == (m["p_ba"] > 0.5)
     # Position bias: how often the photo shown FIRST is preferred, whatever it is.
@@ -185,8 +212,10 @@ def teacher_report(teacher_csv, pairs_csv, min_conf=0.0):
         "accuracy_order_consistent (gate >= 0.60)": acc(consistent.values),
         "accuracy_order_consistent_high_agreement": acc((consistent & hi).values),
         "pearson_p_vs_vote_frac": round(float(np.corrcoef(m["p"], m["vote_frac"])[0, 1]), 4),
-        "mean_confidence_w": round(float(m["w"].mean()), 4),
+        "temperature (fit to vote_frac)": round(temp, 3),
+        "mean_confidence_w (at that temperature)": round(float(m["w"].mean()), 4),
         f"pairs_with_w>={min_conf}": int((m["w"] >= min_conf).sum()),
+        f"accuracy_w>={min_conf}": acc((m["w"] >= min_conf).values),
     }
     if "mass_ab" in m:
         rep["median_answer_mass"] = round(float(pd.concat([m["mass_ab"], m["mass_ba"]]).median()), 4)

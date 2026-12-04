@@ -76,11 +76,13 @@ def distill_loss(logit, p_teacher, weight):
 def load_distill_targets(train_df, dcfg: dict) -> tuple[torch.Tensor, torch.Tensor]:
     """Teacher probability and weight for every train row (same order as train_df)."""
     from keepr.teacher import load_teacher
-    t = load_teacher(dcfg["teacher_csv"], dcfg.get("min_conf", 0.0), dcfg.get("min_mass", 0.0))
+    t = load_teacher(dcfg["teacher_csv"], dcfg.get("min_conf", 0.0), dcfg.get("min_mass", 0.0),
+                     float(dcfg.get("temperature", 1.0)), dcfg.get("weighting", "entropy"))
     m = train_df[["pair_id"]].merge(t, on="pair_id", how="left")
     p = m["p_teacher"].fillna(0.5).to_numpy(np.float32)
     w = m["weight"].fillna(0.0).to_numpy(np.float32)
     print(f"distill: teacher {dcfg['teacher_csv']}, lambda={dcfg.get('lambda', 0.5)}, "
+          f"weighting={dcfg.get('weighting', 'entropy')}, T={dcfg.get('temperature', 1.0)}, "
           f"min_conf={dcfg.get('min_conf', 0.0)}: {int((w > 0).sum())}/{len(w)} train pairs have a "
           f"teacher label (mean weight {w[w > 0].mean() if (w > 0).any() else 0:.3f})", flush=True)
     if not (w > 0).any():

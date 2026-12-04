@@ -4,11 +4,11 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
-## D14 · VLM teacher and confidence-weighted distillation: code ready, not run yet (3 Dec 2026)
+## D14 · VLM teacher and confidence-weighted distillation: probe passed, train labels running (3–4 Dec 2026)
 
 **Decision.** Two pieces, both following the roadmap's Method section:
 - `python -m keepr.teacher label` asks a VLM (default Qwen2.5-VL-7B-Instruct, fp16, `device_map="auto"` over T4 ×2; `--load-4bit` for one T4) about each pair **in both orders**. It reads the next-token logits of "A" and "B" instead of generating text and saves `pair_id, p_ab, p_ba, seconds` (the `teacher/` contract) plus `mass_ab`/`mass_ba`, the probability share that landed on "A" or "B" at all. It appends after every pair, so a timed-out session resumes. `python -m keepr.teacher report` gives the flip-test numbers on CPU: accuracy (orders averaged), flip rate, first-shown-wins rate, accuracy on order-consistent pairs (gate ≥ 0.60), and correlation with vote_frac.
-- `train.distill` in the config (`configs/distill_effb0.yaml`) adds λ · mean(w · BCE(σ(sA − sB), p^T)) to the human loss, with p^T = (p_ab + p_ba)/2 and w = 1 − H(p^T)/log 2. Pairs below `min_conf` or `min_mass`, or without a teacher label, get w = 0. With no `teacher_csv` the loss is unchanged, so existing configs and runs are unaffected.
+- `train.distill` in the config (`configs/distill_effb0.yaml`) adds λ · mean(w · BCE(σ(sA − sB), p^T)) to the human loss, with p^T = σ((logit p_ab + logit p_ba) / 2T) and w = 1 − H(p^T)/log 2 (see the probe result below for why log-odds and T). Pairs below `min_conf` or `min_mass`, or without a teacher label, get w = 0. With no `teacher_csv` the loss is unchanged, so existing configs and runs are unaffected.
 
 **Order of work.** (1) Time 20 val pairs. (2) Label 300–500 val pairs and run `report`; if accuracy on order-consistent pairs is below 0.60, drop the teacher, as the checklist says. (3) Only if it passes: label the 10,940 train pairs (cost measured in step 1 decides 7B vs 3B and the image budget `--max-pixels`). (4) Train 3 seeds with `configs/distill_effb0.yaml` and compare with the baseline (0.730 ± 0.018) and the H1 bar (0.95 × 0.806 ≈ 0.766). Tune λ on val only.
 
@@ -16,6 +16,14 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 - Generate the answer text and parse "A"/"B". It gives a hard label only, no probability and no confidence weight.
 - Ask once per pair. Position bias then goes straight into the labels (D13 cites up to 77.5% order-driven verdicts for a 4B VLM).
 - Distil from the frozen CLIP head (0.806 test hi-agree) instead. It is cheap, but it is a different method from the paper's VLM teacher; the same `train.distill` code accepts any CSV with `pair_id, p_ab, p_ba`, so it can be an ablation.
+
+**Probe result (Qwen2.5-VL-7B, 500 val pairs, seed 0, 4 Dec).** 1.8 s per pair (both orders, T4 ×2), 0 failures, median answer mass 0.9997.
+- Accuracy with orders averaged 0.654 on all pairs, **0.755 on high-agreement pairs**; correlation with vote_frac 0.48.
+- Strong position bias toward the **second** photo: first-shown-wins 0.036, flip rate 0.926. Only 37 pairs keep their verdict in both orders; on those, accuracy is 0.892, so the gate (≥ 0.60) passes, but on 7% of pairs.
+- In log-odds the bias is a near-constant shift (mean −1.32, sd 0.41), so averaging the two orders' log-odds cancels it. This gives exactly the same verdicts as averaging probabilities (accuracy unchanged), but keeps the scale, so it can be calibrated. Temperature fit to vote_frac on val: **T = 1.39** (1.41 and 1.37 on two halves split by series), which the config uses.
+- Even calibrated, most teacher answers are close to 50/50: mean w = 0.053, and only 32/500 pairs reach w ≥ 0.2 (accuracy 0.94 on those). So the planned `min_conf: 0.2` would discard ~94% of pairs; it is now 0.
+- Because w is so small, the roadmap's entropy weighting makes the teacher term weak. `distill.weighting: none` (w = 1 for every pair; the soft target alone carries the uncertainty) is added as the alternative. Run both on the two GPUs (`entropy` with λ = 1, `none` with λ = 0.5), pick on val, then 3 seeds of the winner.
+- Next to the frozen CLIP head (0.806 test hi-agree), this teacher is weaker (0.755 val hi-agree), so the CLIP-head teacher ablation above is worth a run if the VLM teacher does not help.
 
 **Tested (mock data, CPU).** A stand-in VLM with a built-in position bias: the report shows the bias (first-shown-wins 0.83, flip rate 0.67), resuming after simulated failures works, and training with `train.distill` runs and logs the distillation loss separately. Nothing has run on the real VLM yet.
 
