@@ -87,7 +87,8 @@ def build_backbone(name: str):
         def fwd(x):  # newer transformers return a ModelOutput here instead of a tensor
             out = model.get_image_features(pixel_values=x)
             if not torch.is_tensor(out):
-                out = getattr(out, "image_embeds", None) or model.visual_projection(out.pooler_output)
+                emb = getattr(out, "image_embeds", None)
+                out = emb if emb is not None else model.visual_projection(out.pooler_output)
             return out
         return model, fwd, tf
     if kind == "timm":
