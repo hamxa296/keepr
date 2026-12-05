@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# D25 named job sets, so the laptop push command needs no nested quoting:
+#   python scripts/kaggle_run/push.py --slug <slug> --ref <commit> --dataset hamxa296/phototriage-keepr \
+#     --setup "bash scripts/r3.sh setup" --job "A=bash scripts/r3_jobs.sh <setA>" --job "B=bash scripts/r3_jobs.sh <setB>"
+set -uo pipefail
+R="bash scripts/r3.sh run"
+FKD="env CONFIG=configs/featkd_effb0.yaml bash scripts/r3.sh run"
+TINY="model.backbone=hfclip:wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M data.norm=clip train.lr=5.0e-5"
+MC2="model.backbone=openclip:MobileCLIP2-S0:dfndr2b data.norm=clip train.lr=5.0e-5"
+D=20261205
+case "$1" in
+  # round 3a, seed 1: CLIP-L/14 teacher; CLIP-B/16 teacher, then the small CLIP students fine-tuned directly
+  fkd_l14_s1)  $FKD ${D}_effb0fkd_l14_s1 1 ;;
+  fkd_b16_small_s1)
+    $FKD ${D}_effb0fkd_b16_s1 1 "train.feat_kd.teachers=[clip_b16]"
+    $R ${D}_tinyclip8m_s1 1 $TINY
+    $R ${D}_mobileclip2s0_s1 1 $MC2 ;;
+  *) echo "unknown job set $1"; exit 2 ;;
+esac
