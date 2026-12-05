@@ -21,5 +21,12 @@ case "$1" in
   fkd_l14_siglip_s1) $FKD ${D}_effb0fkd_l14sig_s1 1 eval.tta=true "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
   # CLIP-L/14 + the 2,555 unlabelled official-test photos in stage 1
   fkd_l14_extra_s1) $FKD ${D}_effb0fkd_l14x_s1 1 eval.tta=true "train.feat_kd.extra_images=[\"**/test_imgs/*.JPG\"]" ;;
+  # round 3a v4 (after the probe, D25): best teachers are SigLIP2-SO400M and CLIP-L/14 + SigLIP2 (val hi 0.83);
+  # MobileCLIP2-S0 frozen already gets val hi 0.76, so fine-tune it and TinyCLIP-8M end to end.
+  fkd2_s1)     $FKD ${D}_effb0fkd_l14sig_s1 1 eval.tta=true "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
+  sig_small_s1)
+    $FKD ${D}_effb0fkd_sig_s1 1 eval.tta=true "train.feat_kd.teachers=[siglip2_so400m]"
+    $R ${D}_mobileclip2s0_s1 1 $MC2 eval.tta=true
+    $R ${D}_tinyclip8m_s1 1 $TINY eval.tta=true ;;
   *) echo "unknown job set $1"; exit 2 ;;
 esac
