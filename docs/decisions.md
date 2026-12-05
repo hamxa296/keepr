@@ -150,6 +150,25 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **Next.** Combining soft labels + shared augmentation (+ more epochs for soft labels) on 3 seeds is the cheapest next run, but nothing here closes the 0.037 gap to 0.70; the 12 Dec checkpoint should plan for the grey-zone path unless a stronger backbone is tried.
 
+**Results, seed 1 (5 Dec, Kaggle `keepr-ablate-a`, `keepr-ablate-b`, commit 94a14b9).** Baseline seed 1 at 4 epochs: val 0.657, test hi-agree 0.710, raw ECE 0.141.
+
+| Change | val acc (all) | val hi-agree | test hi-agree | raw ECE | T | Verdict |
+|---|---|---|---|---|---|---|
+| shared pair aug | 0.657 | 0.731 | 0.738 | 0.144 | 2.71 | val flat, test +0.028 |
+| gentle FT (bb lr 1e-5, 2 stages frozen, 3 ep) | 0.556 | 0.573 | 0.600 | 0.037 | 0.75 | **failure: underfits** |
+| soft labels | 0.662 | 0.746 | 0.721 | 0.049 | 0.92 | best val, no overfit, calibrated |
+| 288 px | 0.662 | 0.732 | 0.721 | 0.117 | 2.35 | val +0.005, slower in browser |
+
+Read with care: one seed, and the val standard error on 1,135 pairs is about ±0.014, so every non-failure is inside noise on val. Epoch lines in the logs were matched to runs by val score and loss, since two runs share a log.
+
+**What we learned.**
+- Gentle fine-tuning is far too gentle: train loss barely moves (0.693 → 0.664) and val stays at 0.55. A backbone lr of 1e-5 under OneCycle warm-up leaves the backbone almost at ImageNet weights, and the frozen linear head on top is weaker than the frozen-feature head of D13 (0.59-0.62 val). Dropped; not retried at a higher lr because soft labels already fix the overfitting it targeted.
+- Soft labels remove the overfitting signature: val loss stays flat (0.613 → 0.618) where hard-label runs rise (0.64 → 0.73), and raw ECE drops from 0.141 to 0.049 without a teacher. That is the same calibration gain the VLM teacher gave (D14), for free.
+- Shared augmentation and 288 px still overfit (train loss 0.23, val loss rising), like the baseline.
+- **No single change reaches val 0.70.** Our CLIP ViT-B/16 head also sits at 0.670 val (D13). Val "all pairs" includes near-50/50 votes that no model can call, so 0.70 on that metric may be close to the ceiling for this data.
+
+**Next.** Combine soft labels + shared augmentation (and + 288 px) on seed 1 (`keepr-ablate-c`); if it holds, run 3 seeds.
+
 ## D15 · Distillation seeds 1-2 use λ = 0.5; the Qwen teacher is strongly position-biased (4 Dec 2026)
 
 **Decision.** Distillation seeds 1 and 2 run with `weighting=none`, `lambda=0.5`, `T_teacher=1.39`, the same settings as seed 0 (`20261204_effb0kd_none_s0`). The teacher CSV is attached from the Kaggle dataset `hamxa296/keepr-qwen7b`.
