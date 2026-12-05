@@ -1,4 +1,4 @@
-# Decision log
+﻿# Decision log
 
 Critical decisions for Keepr, newest first. Each entry says what we chose, what else we could have done, why we chose this, and what it gives the project. Add an entry whenever a choice changes the plan, the compute setup, or how results are produced.
 
@@ -24,23 +24,28 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 | Run | val all | **val hi-agree** | test hi-agree | test all | ECE raw |
 |---|---|---|---|---|---|
-| Baseline seed 1 (reference) | 0.657 | | 0.710 | 0.642 | 0.140 |
+| Baseline seed 1 (reference) | 0.657 | 0.720 | 0.710 | 0.642 | 0.140 |
+| Baseline, 3 seeds (D9) | 0.663 ± 0.009 | 0.721 ± 0.013 | 0.730 ± 0.018 | 0.647 | 0.117 |
+| Soft labels only, seed 0, 4 ep | 0.664 | 0.713 | 0.714 | 0.654 | 0.037 |
 | Soft labels only, seed 1, 4 ep (D16) | 0.662 | **0.746** | 0.721 | 0.646 | 0.049 |
+| Soft labels only, seed 2, 4 ep | 0.668 | 0.717 | 0.717 | 0.634 | 0.060 |
+| **Soft labels only, 3 seeds** | 0.665 ± 0.003 | **0.725 ± 0.018** | 0.717 ± 0.003 | 0.645 ± 0.010 | 0.049 |
 | Soft + shared, 6 ep, seed 0 | 0.648 | 0.706 | 0.703 | 0.646 | 0.055 |
 | Soft + shared, 6 ep, seed 1 | 0.646 | 0.710 | 0.721 | 0.658 | 0.044 |
 | Soft + shared, 6 ep, seed 2 | 0.669 | 0.718 | 0.734 | 0.640 | 0.053 |
 | **Soft + shared, 3 seeds** | 0.654 ± 0.013 | 0.711 ± 0.006 | 0.720 ± 0.016 | 0.648 ± 0.009 | 0.051 |
 | Middle fine-tuning (backbone lr 3e-5, none frozen), seed 1 | 0.639 | 0.692 | 0.669 | 0.607 | 0.063 |
-| EfficientNet-B2 (7.7M), seed 1 | pending | | | | |
-| EfficientNet-B2, soft + shared, 6 ep, seed 1 | pending | | | | |
+| EfficientNet-B2 (7.7M), seed 1, 4 ep | 0.656 | 0.710 | 0.707 | 0.615 | 0.086 |
+| EfficientNet-B2 + soft labels, seed 1, 4 ep | 0.644 | 0.701 | 0.659 | 0.592 | 0.061 |
 
 **Reading.**
 - **Combining soft labels and shared augmentation does not add up.** Over 3 seeds it is no better than the baseline on any accuracy metric (val all 0.654 vs 0.663; test hi-agree 0.720 vs 0.730) and worse than soft labels alone on seed 1 (val hi-agree 0.710 vs 0.746). The 2 extra epochs do not help: val accuracy is flat from epoch 1 to 5 in all three seeds, so soft labels' "still improving at epoch 3" in D16 did not continue.
 - What the combination does keep is calibration: raw ECE 0.051 ± 0.005 without temperature scaling, against 0.117 for the baseline.
 - **Middle fine-tuning still underfits** (val 0.639, train loss 0.534 after 4 epochs). Lowering the backbone lr hurts at any setting tried; the default single lr of 1e-4 stays.
-- For the D22 target (val hi-agree ≥ 0.75), the best single run is still soft labels alone on seed 1 (0.746). The next check is soft labels alone on seeds 0 and 2 (4 epochs), which is cheap and directly answers the checkpoint question.
+- **Soft labels alone, 3 seeds: val hi-agree 0.725 ± 0.018**, the same as the baseline (0.721 ± 0.013). Seed 1's 0.746 was the lucky seed. **No run reaches the D22 bar of 0.75 on a 3-seed mean.** Soft labels' lasting gain is calibration (raw ECE 0.049 vs 0.117), not accuracy.
+- **EfficientNet-B2 (7.7M params) is not better than B0** on seed 1: val hi-agree 0.710 vs 0.720, test hi-agree 0.707 vs 0.710, test all pairs 0.615 vs 0.642. It overfits faster (train loss 0.17 at epoch 3, best epoch 0) and costs about 1.4× the training time. With soft labels it is worse again (0.701). A bigger ImageNet CNN is not the lever; the frozen CLIP head (0.806 test hi-agree) suggests pretraining matters more than size.
 
-**EfficientNet-B2.** Queued on Kaggle for over an hour with both GPU slots free; re-pushed as version 2. Results will be added here.
+**Overall.** Across 20+ runs on 5 Dec (distillation with two teachers, four single-change ablations, a combination, two fine-tuning schedules, a bigger backbone), every EfficientNet student sits at val ≈ 0.65–0.67 all pairs and 0.70–0.75 high-agreement, i.e. within seed noise of the baseline. The accuracy ceiling for this student on Phototriage appears to be reached with ImageNet-pretrained CNNs; what the work did change reliably is calibration. EfficientNet-B2 was stuck in Kaggle's queue for about 2 h until hamza cancelled the stale sessions.
 
 ---
 

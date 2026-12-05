@@ -1,0 +1,23 @@
+data:
+  image_root: /kaggle/input/phototriage-keepr/train_val
+  image_size: 224
+  limit: null
+  num_workers: 2
+  pairs_csv: data/processed/pairs.csv
+eval:
+  ece_bins: 15
+  test_agreement_threshold: 0.7
+model:
+  backbone: efficientnet_b0
+  pretrained: true
+output_dir: /kaggle/working/outputs
+run_name: 20261205_effb0_soft_s2
+seed: 2
+train:
+  amp: true
+  batch_size: 32
+  epochs: 4
+  lr: 0.0001
+  optimizer: adamw
+  soft_labels: true
+  weight_decay: 0.01
