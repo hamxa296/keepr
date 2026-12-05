@@ -111,6 +111,8 @@ Reading:
 
 **Final model locked (5 Dec, hamza: "wrap our tests after these ones run").** The student is **EffB0 + CLIP-L & SigLIP2 feature KD, seed 0** (`20261205_effb0fkd_l14sig_s0`, best.pt on the laptop in `kout_r3b/`; not in git). We picked seed 0 by val all-pairs accuracy (0.700, the highest), our standing best.pt rule (D22). It also has the highest val hi. Test scores were not used to pick it, even though seed 0 has the lowest test hi (0.745). The paper reports the 3-seed mean. Next: `python -m keepr.export --ckpt kout_r3b/.../best.pt` to INT8 ONNX and swap it into the app (D26). Experiments for accuracy are closed.
 
+**Export (5 Dec, laptop CPU, main at cf10f32).** `python -m keepr.export` on seed 0 best.pt wrote `app/public/models/` (git-ignored). FP32 is 16.0 MB with max |Δ| 3e-6 vs PyTorch. **INT8 weights-only is 4.3 MB with max |Δ| 0.014 logits; this is the file to ship.** INT8 dynamic is broken (scores off by ~3); don't use it. T = 0.781, ImageNet mean/std, 224 px. The app scores one view per photo (no flip TTA), so expect up to ~0.01 below the TTA numbers above. App unit tests pass 7/7 with the new files. Test-pair accuracy of the ONNX files was not re-measured, because the images are not on the laptop.
+
 ---
 
 ## D24 · Event grouping for large folders: EXIF trust check + event → scene → person → burst hierarchy (PROPOSED, 5 Dec 2026)
