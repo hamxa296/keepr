@@ -39,3 +39,6 @@ outputs/
 
 # Face check page output (crops of dataset images; private)
 face_check_out/
+
+# Kaggle kernel output folders pulled to the laptop (features, checkpoints, logs); results go to results/ instead
+kout_*/
