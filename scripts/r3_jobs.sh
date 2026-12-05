@@ -37,5 +37,7 @@ case "$1" in
   mc2kd2_s1)   $FKD ${D}_mc2fkd_l14sig_s1 1 $MC2 eval.tta=true train.feat_kd.pretrain_lr=1.0e-4 "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
   mc2kd2_s0)   $FKD ${D}_mc2fkd_l14sig_s0 0 $MC2 eval.tta=true train.feat_kd.pretrain_lr=1.0e-4 "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
   mc2kd2_s2)   $FKD ${D}_mc2fkd_l14sig_s2 2 $MC2 eval.tta=true train.feat_kd.pretrain_lr=1.0e-4 "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
+  # TinyCLIP-8M (under the 10M budget) + two-teacher KD (hamza, 5 Dec: can TinyCLIP be taught to beat MobileCLIP2?)
+  tinykd2_s1)  $FKD ${D}_tinyfkd_l14sig_s1 1 $TINY eval.tta=true train.feat_kd.pretrain_lr=1.0e-4 "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
   *) echo "unknown job set $1"; exit 2 ;;
 esac
