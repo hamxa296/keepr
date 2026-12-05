@@ -158,12 +158,17 @@ def kd_pretrain(model, kd, train_df, cfg, device, amp, out_dir) -> None:
 
 
 @torch.no_grad()
-def predict(model, loader, device, amp: bool) -> tuple[np.ndarray, np.ndarray]:
+def predict(model, loader, device, amp: bool, tta: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """tta=True (eval.tta, D25): logit = mean over {as shown, both photos mirrored}. The app can do the
+    same with two forward passes per photo."""
     model.eval()
     logits, idx = [], []
     for a, b, _, _, i in loader:
+        a, b = a.to(device, non_blocking=True), b.to(device, non_blocking=True)
         with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
-            out = model(a.to(device, non_blocking=True), b.to(device, non_blocking=True))
+            out = model(a, b)
+            if tta:
+                out = (out.float() + model(torch.flip(a, dims=[3]), torch.flip(b, dims=[3])).float()) / 2
         logits.append(out.float().cpu())
         idx.append(i)
     return torch.cat(logits).numpy(), torch.cat(idx).numpy()
@@ -244,6 +249,7 @@ def main(argv=None):
         print(f"resumed from epoch {ck['epoch']} (best val acc {best_acc:.4f})", flush=True)
 
     log_path = os.path.join(out_dir, "log.csv")
+    tta = bool(cfg.get("eval", {}).get("tta", False))
     soft = t.get("soft_labels", False)
     dcfg = t.get("distill") or {}
     distill_on = bool(dcfg.get("teacher_csv"))
@@ -277,7 +283,7 @@ def main(argv=None):
             sched.step()
             tot += loss.item() * len(y); n += len(y)
 
-        logits, idx = predict(model, val_dl, device, amp)
+        logits, idx = predict(model, val_dl, device, amp, tta)
         val_acc = write_preds(val_df, logits, idx, os.path.join(out_dir, "preds", f"{run}_val.csv"))
         vf = val_df.iloc[idx]["vote_frac"].to_numpy()
         hi = (vf > 0.7) | (vf < 0.3)
@@ -305,11 +311,11 @@ def main(argv=None):
 
     # Final predictions from the best checkpoint: val (for calibration) and test (report only).
     model.load_state_dict(torch.load(best_path, map_location=device, weights_only=False)["model"])
-    logits, idx = predict(model, val_dl, device, amp)
+    logits, idx = predict(model, val_dl, device, amp, tta)
     val_acc = write_preds(val_df, logits, idx, os.path.join(out_dir, "preds", f"{run}_val.csv"))
     test_df = load_pairs(d["pairs_csv"], "test", limit and max(limit // 4, 1), cfg.get("seed", 0))
     if len(test_df):
-        logits, idx = predict(model, make_loader(test_df, cfg, False, device), device, amp)
+        logits, idx = predict(model, make_loader(test_df, cfg, False, device), device, amp, tta)
         test_acc = write_preds(test_df, logits, idx, os.path.join(out_dir, "preds", f"{run}_test.csv"))
         print(f"best val_acc {val_acc:.4f} test_acc(all pairs) {test_acc:.4f}", flush=True)
     print(f"done, outputs in {out_dir}", flush=True)

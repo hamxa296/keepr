@@ -14,5 +14,12 @@ case "$1" in
   fkd_b16_small_s1)
     $FKD ${D}_effb0fkd_b16_s1 1 "train.feat_kd.teachers=[clip_b16]"
     $R ${D}_tinyclip8m_s1 1 $TINY ;;   # MobileCLIP2-S0 (11.4M, over budget) dropped: GPU quota (5 Dec)
+  # round 3b: seeds 0 and 2 of the CLIP-L/14 student (3-seed confirmation), flip TTA at eval
+  fkd_l14_s0)  $FKD ${D}_effb0fkd_l14_s0 0 eval.tta=true ;;
+  fkd_l14_s2)  $FKD ${D}_effb0fkd_l14_s2 2 eval.tta=true ;;
+  # two teachers in one student (UNIC-style), seed 1; second teacher from the probe
+  fkd_l14_siglip_s1) $FKD ${D}_effb0fkd_l14sig_s1 1 eval.tta=true "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
+  # CLIP-L/14 + the 2,555 unlabelled official-test photos in stage 1
+  fkd_l14_extra_s1) $FKD ${D}_effb0fkd_l14x_s1 1 eval.tta=true "train.feat_kd.extra_images=[\"**/test_imgs/*.JPG\"]" ;;
   *) echo "unknown job set $1"; exit 2 ;;
 esac
