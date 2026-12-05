@@ -49,7 +49,7 @@ Reading:
 - **MobileCLIP2-S0, frozen, 11.4M params: val hi 0.763, test hi 0.796** — above every fine-tuned EfficientNet run (best 0.725) with no training. It is 14% over the <10M budget; decision asked of hamza (5 Dec).
 - Flip TTA: +0.00 to +0.01. Series context (feature − burst mean): no gain, usually worse; dropped.
 - The LAION aesthetic predictor is poor at within-burst ranking (val hi 0.65): generic aesthetics ≠ picking the best near-duplicate, as FGAesQ also reports.
-- Failures: TinyCLIP extraction crash; a CPU heads kernel queued our GPU run for ~1.5 h; a power cut killed the first laptop heads run at 168/180 runs (aggregates above are from those 168; only the CLIP-B/16 + DINOv2 series-context rows are missing).
+- Failures: TinyCLIP extraction crash; a CPU heads kernel queued our GPU run for ~1.5 h; a power cut took the laptop offline mid-run (the heads run itself finished all 180 runs; files in `results/probe/`). CLIP-B/16 + DINOv2-L: val hi 0.789, test hi 0.779 (MLP, TTA), above CLIP-B/16 alone on val but not on test.
 
 **Consequence for step 2.** The queued round (CLIP-L and CLIP-B teachers) was replaced by: EffB0 distilled from CLIP-L + SigLIP2 (two teachers) and from SigLIP2 alone; MobileCLIP2-S0 and TinyCLIP-8M fine-tuned end to end; flip TTA on (`eval.tta`). MobileCLIP2 needs `data.norm=unit` (its open_clip config uses mean 0, std 1).
 
