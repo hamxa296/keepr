@@ -4,6 +4,34 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D20 · Face pseudo-labels, first pass (row 35): MediaPipe on 12.5k Phototriage photos, thresholds fit on CEW and CelebA (5 Dec 2026)
+
+**What.** `python -m keepr.face_labels` runs MediaPipe FaceLandmarker (Tasks API; 478 landmarks, blendshapes, head-pose matrix) on every Phototriage photo in `pairs.csv` (resized to ≤ 1280 px for detection, measurements in full-resolution pixels), on all CEW faces and on a 6,000-face CelebA sample. Per face: EAR (6-point eye landmarks, both eyes averaged), yaw and pitch, Laplacian variance of the face crop resized to 112×112 before measuring, and the MediaPipe blink and smile blendshapes as extra columns. Kaggle CPU run `keepr-faces` (652 s). Output: `results/face_labels/face_labels.csv` (9,542 rows, the `data/face_labels.csv` contract plus `blink`, `smile_score`, `split`) and its `.report.txt`; copy it to `data/face_labels.csv` to use it (data/ is not committed).
+
+**Thresholds (none set on the check set; each fit on one random half and scored on the other).**
+
+| Pseudo-label | Rule | Fit on | Balanced acc, held-out half |
+|---|---|---|---|
+| eyes_open | EAR ≥ 0.204 | CEW closed (1,186) vs CelebA non-narrow-eye faces (5,283) | 0.983 |
+| eyes_open (alt) | 1 − blink ≥ 0.713 | same | 0.978 |
+| smile | smile blendshape ≥ 0.338 | CelebA `Smiling` (5,964) | 0.893 |
+| sharp | blur_var ≥ 116.8 | CelebA not `Blurry` | 0.801 |
+| gaze_camera | \|yaw\| and \|pitch\| ≤ 20° | fixed heuristic, no gaze labels exist | not measured |
+| eyeglasses | CelebA `Eyeglasses` label | CelebA rows only | label, not predicted |
+
+**Phototriage.** 12,522 photos, 1,730 (13.8%) with at least one face, 2,392 faces (train 2,079, val 216, test 97). Pseudo-label rates: eyes open 0.80, smile 0.62, looking at camera 0.65, sharp 0.83.
+
+**Failures and caveats.**
+- The Kaggle CEW copy (`ketkibkulkarni/cew-eyes-dataset`) has the 1,192 **closed**-eye faces only, no open ones. Open-eye examples come from CelebA faces without `Narrow_Eyes` instead. The EAR score is geometric, but the two classes come from different datasets, so 0.983 may partly measure dataset differences. The real check is the hand-labelled face check set (B).
+- EAR works less well with glasses: on CelebA, 94.2% of faces without glasses pass the eyes-open rule against 88.0% with glasses (most CelebA faces have open eyes, so the gap is mostly errors).
+- `sharp` is the weakest rule (0.801), and CelebA `Blurry` is only 4.6% positive, at 178×218 px, unlike Phototriage's large crops.
+- Only 13.8% of Phototriage photos get a face. The detector is MediaPipe's short-range model at ≤ 1280 px, so small faces in group and landscape shots are likely missed; detection recall is not measured yet.
+- The first smoke run used the wrong CEW assumption (both classes) and fit a meaningless EAR threshold of 0; caught before the full run.
+
+**Next.** B's ~200-crop check set (`data/face_check.csv`, joins on `face_id`) gives the real accuracy of each pseudo-label. A full-range detector or tiling would raise face recall if the check set shows many misses.
+
+---
+
 ## D19 · /bursts grouping checked on real Phototriage series: embed weight 0.75, threshold 0.45 beats the D18 default (5 Dec 2026)
 
 **What.** `scripts/check_bursts.py` runs the app's grouping (blend of embed cosine and 8×8 colour-layout cosine, average linkage, stop below the threshold; `app/lib/bursts.ts`) on Phototriage **val** series, which are real near-duplicate sets, so a series is a ground-truth group. A simulated camera roll pools 8 series; 200 rolls of 8 random series and 200 rolls of 8 consecutive series ids (neighbours are often the same trip, the harder case). Score: adjusted Rand index (ARI) against series membership. Model: the INT8 weights-only scorer re-exported with `embed` (D18). Kaggle CPU run `keepr-bursts-check`; outputs in `results/bursts_check/` (grid.csv, similarity.csv, bursts.log).

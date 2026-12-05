@@ -1,0 +1,13 @@
+CEW: 1192 images, face found in 1186 (0.995)
+CelebA: 6000 sampled, face found in 5964 (0.994)
+CEW has one class only; 5283 CelebA faces (Narrow_Eyes = 0) used as eyes-open examples
+eyes_open from EAR                 n=6469   pos=0.817  threshold 0.2042  balanced acc held-out half 0.983 (fit 0.981)
+eyes_open from 1-blink             n=6469   pos=0.817  threshold 0.7128  balanced acc held-out half 0.978 (fit 0.978)
+smile from smile_score (CelebA)    n=5964   pos=0.486  threshold 0.3378  balanced acc held-out half 0.893 (fit 0.901)
+sharp from blur_var (CelebA !Blurry) n=5964   pos=0.954  threshold 116.8008  balanced acc held-out half 0.801 (fit 0.790)
+CelebA eyeglasses=0: n=5589, share EAR>=thr (eyes open) 0.942
+CelebA eyeglasses=1: n=375, share EAR>=thr (eyes open) 0.880
+Phototriage: 12522 images, 1730 with >=1 face (0.138), 2392 faces
+Phototriage pseudo-label rates: eyes_open 0.799, smile 0.623, gaze_camera 0.649, sharp 0.827
+thresholds: ear>=0.2042 (blink alt 1-blink>=0.7128), smile_score>=0.3378, blur_var>=116.80, |yaw|,|pitch|<=20.0
+wrote /kaggle/working/face_labels.csv: 9542 rows, 652s

@@ -131,7 +131,7 @@ VLM teacher probe (a bonus: if it fails, drop it, not the project).
 Buffer, face labels, memo, decision.
 
 - [ ] **[All]** Wednesday is a buffer: fix whatever failed. B and C each rerun one training job on Kaggle so all three can explain training in the viva.
-- [ ] **[A]** Wednesday: first pass of face pseudo-labels into `data/face_labels.csv` (see "Face-head labels" below).
+- [x] **[A]** Wednesday: first pass of face pseudo-labels into `data/face_labels.csv` (see "Face-head labels" below). *Done 5 Dec (D20): 2,392 Phototriage faces + CEW + CelebA, `results/face_labels/face_labels.csv`.*
 - [ ] **[B]** Wednesday–Thursday: hand-label the face check set, about 200 Phototriage face crops across portrait, group and selfie series (a few hours). Save as `data/face_check.csv`.
 - [x] **[B]** Thursday: fill the scorecard and make 2 plots (reliability diagram, risk–coverage). Done Sat 5 Dec.
 - [ ] **[C]** Thursday: 3 app screenshots plus the browser speed number.

@@ -1,0 +1,2 @@
+58e3cca51040602c9ec6a2aa498e2d98064e5812
+faces: CEW=$(dirname $(find /kaggle/input -name 'closed_eye_0001*' | head -1)) && CELEBA=$(dirname $(find /kaggle/input -name list_attr_celeba.csv | head -1)) && python -m keepr.face_labels --image-root $DATA --cew $CEW --celeba $CELEBA --celeba-n 6000 --out /kaggle/working/face_labels.csv 2>&1 | grep -v -E 'INFO:|WARNING: All log'
