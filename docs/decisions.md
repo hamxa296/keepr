@@ -151,6 +151,20 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+**3-seed result (5 Dec, Kaggle `keepr-distill-s12`, commit 51f9dfe).** Seeds 1 and 2 ran with the teacher attached (`distill:` line present, 10,940/10,940 pairs, `distill_loss` every epoch).
+
+| Distillation (`none`, λ 0.5) | val acc (all) | test hi-agree | ECE raw → scaled | T |
+|---|---|---|---|---|
+| seed 0 (4 Dec) | 0.663 | 0.679 | 0.044 → 0.059 | 0.73 |
+| seed 1 | 0.665 | 0.724 | 0.072 → 0.041 | 1.12 |
+| seed 2 | 0.651 | 0.738 | 0.055 → 0.039 | 1.10 |
+| **mean ± std** | **0.660 ± 0.008** | **0.714 ± 0.031** | 0.057 raw | |
+| Baseline, 3 seeds (D9) | 0.663 ± 0.009 | 0.730 ± 0.018 | 0.117 raw | ≈ 2 |
+
+Same-seed pairs at 4 epochs: seed 1 0.710 → 0.724, seed 2 0.734 → 0.738 (test hi-agree); val 0.657 → 0.665 and 0.658 → 0.651.
+
+**Conclusion.** Distillation from the order-averaged Qwen teacher gives **no accuracy gain**: val is unchanged (0.660 vs 0.663) and the test difference (−0.016) is well inside the seed spread (±0.03 on 290 pairs). It does **halve raw calibration error** (ECE 0.117 → 0.057) and brings the fitted temperature from about 2 down to about 1.1, so the student comes out of training nearly calibrated. `distill_loss` rises every epoch while the total loss falls: the student moves away from the near-50/50 teacher as it fits the human labels. Given the teacher's position bias (D15), this result is expected. We keep the VLM teacher in the paper as a calibration regulariser and a negative result for accuracy, and try the CLIP-head teacher next.
+
 ## D13 · Rows 27–28: Bradley-Terry heads on cached frozen features, linear and MLP, 3 seeds (1 Dec 2026)
 
 **Decision.** `python -m keepr.feat_head` trains a per-photo scorer on top of the cached features from D8 (no images, CPU only). P(A preferred) = sigmoid(s(fA) − s(fB)), the same setup as the fine-tuned baseline (D5). Two heads: `linear` (logistic regression on fA − fB) and `mlp` (one hidden layer of 256, GELU, dropout 0.2). Features are standardised with the mean/std of training images only; CLIP features are L2-normalised first. AdamW, lr 1e-3, 30 epochs, best epoch by val pair accuracy. `scripts/run_feat_heads.sh` runs {CLIP ViT-B/16, EfficientNet-B0} × {linear, mlp} × seeds 0–2, scores every run with `evaluate.py` (T fitted on val) and `python -m keepr.summarize` prints mean ± std next to the baseline, with each family's accuracy ÷ the best CLIP family.
