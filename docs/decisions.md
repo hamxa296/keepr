@@ -4,6 +4,33 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D25 · Accuracy push round 3: literature review → teacher probe, CLIP feature distillation, two-teacher student, small CLIP students (5 Dec 2026)
+
+**Why a new direction.** Rounds 1–2 (D14–D16, D21, D23: logit distillation from Qwen and from the CLIP head, soft labels, shared augmentation, gentler fine-tuning, 288 px, EfficientNet-B2) all land within seed noise of the baseline (val hi-agree 0.70–0.75). Meanwhile a frozen CLIP ViT-B/16 + MLP head reaches 0.806 test hi-agree (D13). The gap is about **pretraining**, not the training recipe. hamza asked (5 Dec) for a broad literature search before more runs, and to beat the D22 bar of val hi-agree 0.75 clearly.
+
+**Literature (what it says for us).**
+- *Phototriage results:* Chang et al. 2016 (VGG-16 Siamese) 73.2%; SPS-MVG (Huang et al. 2022, multi-view graph) 74.7%; SPSNet (multi-view, 2023) 75.4%; light-head SqueezeNet (Microsoft 2018) 72.9% at 0.5 MB. Our EffB0 (0.730 test hi-agree) matches Chang; the frozen CLIP head (0.806) already beats every published number.
+- *Fine-grained/series aesthetics:* FGAesQ (CVPR 2026, FGAesthetics) uses CLIP ViT-B/16; its biggest gain is DiffToken (pair-aware high-res tokens, +0.09), with a Bradley-Terry + ListMLE rank loss adding ~0.01.
+- *CLIP features for aesthetics/IQA:* CSKD ("CLIP brings better features to visual aesthetics learners", 2023) aligns a MobileNetV2 to CLIP ViT-L/14 features on unlabelled images (cosine loss), then semi-supervised KD: AVA SRCC 0.661 → 0.706. "Revisiting vision-language foundations for NR-IQA" (2025): SigLIP2 > CLIP > DINOv3 > DINOv2 ≫ ResNet-152; encoder choice dominates.
+- *Distilling CLIP into small students:* CLIP-KD (CVPR 2024): plain MSE feature mimicry is the best single method. TinyCLIP (ICCV 2023) and MobileCLIP/MobileCLIP2 (CVPR 2024, 2025) give ready CLIP-pretrained small encoders (TinyCLIP-ViT-8M: 8M; MobileCLIP2-S0: 11.4M).
+- *Multi-teacher ("two models into one"):* AM-RADIO (CVPR 2024) and UNIC (ECCV 2024) distil CLIP + DINOv2 (+ others) into one student with one projector per teacher; UNIC's feature standardisation and teacher dropping are the parts that matter.
+- *Comparative LMM IQA* (Compare2Score, NeurIPS 2024; Q-Align, Co-Instruct): strong but 7B-class; our Qwen teacher showed 96% position bias (D15).
+
+**Shortlist, in order.**
+1. **Teacher probe** (`python -m keepr.probe`): frozen features of 10 backbones (EffB0, MobileCLIP2-S0, TinyCLIP-8M, CLIP B/16, CLIP L/14, DFN L/14, SigLIP2 B/16 and SO400M, DINOv2 B/L) plus 6 two-teacher concatenations, linear and MLP BT heads, 3 seeds; flip TTA and series context (feature minus burst mean) as label-free variants; LAION aesthetic v2 zero-shot. Gives each teacher's val hi-agree ceiling and says whether two teachers beat one. About 1 GPU-hour.
+2. **Feature distillation into EffB0**: the student copies the best teacher's embedding for every photo, then fine-tunes on pairs with the copy loss kept on. Rationale: our failed logit KD gave one number per pair on already-labelled pairs; an embedding carries hundreds of numbers per photo.
+3. **Two-teacher student** (hamza's idea): same, with one projector per teacher (UNIC-style standardisation + teacher dropping). Only if the probe shows the concatenation beats the best single teacher.
+4. **Small CLIP-pretrained students**: TinyCLIP-ViT-8M fine-tuned end to end. MobileCLIP2-S0 (11.4M) is over the <10M budget and is reported as a reference only, unless hamza relaxes the budget.
+5. Cheap add-ons on the winner: flip TTA, series context, if the probe shows gains.
+
+**Not chosen.** More logit KD / λ tuning (null twice, D14, D21). 7B VLM teachers (slow on T4, position bias). DiffToken/FGAesQ (needs an 86M ViT with pair input; our app needs a per-photo scorer). Graph/multi-view models (SPS-MVG, SPSNet: heavy, +1–2 pts over VGG). Bigger ImageNet CNNs (B2 no better, D23).
+
+**Rules kept.** Student < 10M params, ONNX-exportable, trainable on a Kaggle T4. best.pt still selected by val all-pairs (D22 note); val hi-agree and test hi-agree reported for every run; any winner confirmed on 3 seeds.
+
+**Results.** Filled in below as runs finish.
+
+---
+
 ## D24 · Event grouping for large folders: EXIF trust check + event → scene → person → burst hierarchy (PROPOSED, 5 Dec 2026)
 
 **Status.** Design only, not built. hamza (5 Dec): wait until the final model is locked, then build it as the end-of-project add-on. Full design: [`docs/planning/event_grouping_design.md`](planning/event_grouping_design.md).
