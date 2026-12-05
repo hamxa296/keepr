@@ -4,6 +4,25 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D18 · App: burst grouping + "Best" badge (row 33), screenshots + speed (row 38) (5 Dec 2026)
+
+**What.** New `/bursts` page: drop in a camera roll, it scores every photo once with the shipped INT8 weights-only model (D12), groups the photos into bursts, and in each burst marks **Best**, or **Not sure** on the top two when the calibrated P(best beats runner-up) = sigmoid((s1 − s2)/T), T = 1.49, is below 0.60. A slider sets how strict grouping is ("Same event" 0.30 ↔ "Exact burst" 0.80, default 0.50). Screenshots in `docs/figures/app/` (home, bursts, bursts at strict 0.80, speed).
+
+**How grouping works.** `python -m keepr.export` now gives the ONNX model a second output, `embed` (the 1280-d pooled features the head reads, L2-normalised), so grouping costs no extra forward pass and no second model. The score output is unchanged: the re-exported INT8 file gives bit-identical scores to the shipped one (max diff 0.0 on a test batch), so D12's accuracy numbers still hold. Similarity = 0.5 × cosine(embed) + 0.5 × cosine(8×8 colour layout, per-channel standardised). Groups come from average-linkage clustering, stopped at the slider threshold.
+
+**Why the blend, not the embedding alone (a surprise worth logging).** The fine-tuned backbone has learned *quality*: a sharp shot and a blurred copy of the same scene can have cosine ≈ 0 (min same-scene similarity −0.04, while the max across different scenes is 0.39), so embedding-only grouping split bursts by quality. Earlier blocks were less extreme but mixed scenes (block-1 different-scene similarity up to 0.93). The colour layout is robust to blur and exposure but knows nothing about content; the blend keeps both. On the demo set (5 scenes, 22 photos): blend separates scenes at every threshold 0.3–0.6 (adjusted Rand 1.00), embedding-only reaches 0.91 at best. Alternatives: a second, generic embedding model (e.g. ImageNet MobileNet, +2–5 MB download and a second pass per photo), perceptual hashes (fail on small camera motion), capture-time EXIF gaps (often stripped, and say nothing about content). Average linkage instead of single linkage, so one in-between photo cannot chain two bursts together.
+
+**Limits (honest).** The threshold and the 0.5 weight were checked on a *synthetic* demo set only (`scripts/make_demo_bursts.py`: scikit-image sample photos with motion blur, dark, defocus, bright+noisy variants, plus the real motorcycle stereo pair), not on real bursts. Next check: Phototriage series as ground-truth groups (val split, on Kaggle), pick weight and default threshold there. The 0.60 "Not sure" cut is provisional until the abstention threshold is chosen on val.
+
+**Results.**
+- Grouping: 22 demo photos → exactly the 5 true bursts at 0.30 and 0.50; 11 groups at 0.80 (strict mode splits off the degraded shots, as intended).
+- Best badge: the clean shot or the bright+noisy shot wins every burst; motion-blurred, dark and defocused shots always rank lower. **Failure found:** the model ranks a heavily noisy, over-brightened copy above the clean original in 3 of 4 scenes (cat 1.89 vs 0.79; astronaut and coffee are close and correctly flagged Not sure). Phototriage has no synthetic sensor noise, and the model seems to like vivid, "detailed"-looking images. Worth a sentence in the report's limitations; a noise augmentation could fix it later.
+- Speed (cloud, headless Chromium, wasm, 4 threads, 50 synthetic photos): 39–49 ms/photo with the new two-output model vs 47 ms for the old score-only file in the same session, so the `embed` output adds no measurable cost. The headline browser number stays **63.2 ms/photo** (hamza's laptop, D12); the cloud runs are a different machine. In-page, `/bursts` reported 75–88 ms/photo including the first, cold photos.
+
+**For the project.** Row 33 done (feature works on the real model), row 38 done (3+ screenshots, speed number). To use it on a laptop: re-run `python -m keepr.export` so the model file has `embed`.
+
+---
+
 ## D17 · Feasibility scorecard, 2 plots, phone-set protocol (5 Dec 2026)
 
 **What.** Scorecard filled (checklist v2.5), 2 plots from the 3 baseline seeds (`scripts/scorecard_plots.py` → `results/figures/scorecard_*.png`, numbers in `scorecard_numbers.json`), memo 1.1 with a teacher section waiting on distillation seeds 1–2, and the shifted phone-set protocol with a Label Studio config and `scripts/phone_set.py` (clean + strip EXIF, make pair tasks, collect votes).
