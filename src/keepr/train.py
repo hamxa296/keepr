@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import shutil
 import random
 import time
 
@@ -187,6 +188,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--set", nargs="*", default=[], help="overrides like train.epochs=2")
+    ap.add_argument("--predict-from", help="skip training: copy this best.pt into the run folder and only write "
+                                           "val/test predictions (D27: re-evaluate committed checkpoints)")
     args = ap.parse_args(argv)
     cfg = load_config(args.config, args.set)
 
@@ -211,13 +214,16 @@ def main(argv=None):
     val_dl = make_loader(val_df, cfg, False, device)
 
     model = build_model(cfg).to(device)
+    if args.predict_from:
+        shutil.copyfile(args.predict_from, os.path.join(out_dir, "best.pt"))
+        t = {**t, "epochs": 0}  # empty training loop; the final block loads best.pt and predicts
     kc = t.get("feat_kd") or {}
     kd = None
     if kc.get("teachers"):
         from keepr.feat_kd import FeatKD
         kd = FeatKD(kc, model.scorer.num_features, *norm_stats(d.get("norm", "imagenet"))).to(device)
         pre_path = os.path.join(out_dir, "kd_pretrain.pt")
-        if int(kc.get("pretrain_epochs", 0) or 0) > 0 and not os.path.exists(os.path.join(out_dir, "last.pt")):
+        if int(kc.get("pretrain_epochs", 0) or 0) > 0 and not args.predict_from and not os.path.exists(os.path.join(out_dir, "last.pt")):
             if os.path.exists(pre_path):
                 ck = torch.load(pre_path, map_location=device, weights_only=False)
                 model.load_state_dict(ck["model"]); kd.load_state_dict(ck["kd"], strict=False)
@@ -229,7 +235,7 @@ def main(argv=None):
         groups.append({"params": kd.trainable(), "lr": float(t["lr"])})
         max_lrs.append(float(t["lr"]))
     opt = torch.optim.AdamW(groups, weight_decay=float(t.get("weight_decay", 1e-2)))
-    steps = t["epochs"] * max(len(train_dl), 1)
+    steps = max(t["epochs"] * max(len(train_dl), 1), 1)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=max_lrs, total_steps=steps,
                                                 pct_start=t.get("warmup_frac", 0.05))
     scaler = torch.amp.GradScaler(device.type, enabled=amp)
