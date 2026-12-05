@@ -53,6 +53,26 @@ Reading:
 
 **Consequence for step 2.** The queued round (CLIP-L and CLIP-B teachers) was replaced by: EffB0 distilled from CLIP-L + SigLIP2 (two teachers) and from SigLIP2 alone; MobileCLIP2-S0 and TinyCLIP-8M fine-tuned end to end; flip TTA on (`eval.tta`). MobileCLIP2 needs `data.norm=unit` (its open_clip config uses mean 0, std 1).
 
+
+**Results, step 2: round 3a v4 (5 Dec, seed 1).** Kaggle `keepr-r3a` v4 (commit 0438d66, T4 ×2, 2.9 h). Stage 1 = 15 epochs of feature distillation on the 10,838 train photos (no labels), stage 2 = the D5 pair recipe (4 epochs, lr 1e-4) + λ = 1 feature KD; flip TTA at evaluation; best.pt by val all-pairs.
+
+| Run (seed 1) | params | val all | **val hi** | test all | **test hi** | ECE raw → T | best epoch |
+|---|---|---|---|---|---|---|---|
+| **EffB0 + feature KD from CLIP-L/14 + SigLIP2-SO400M** | 5.3M | **0.688** | **0.766** | 0.660 | **0.766** | 0.074 → 0.077 | 0 |
+| EffB0 + feature KD from SigLIP2-SO400M only | 5.3M | 0.676 | 0.752 | 0.656 | 0.748 | 0.064 → 0.067 | 0 |
+| MobileCLIP2-S0 fine-tuned end to end (lr 5e-5) | 11.4M | 0.664 | 0.737 | 0.689 | 0.779 | 0.101 → 0.077 | 2 |
+| TinyCLIP-ViT-8M fine-tuned end to end (lr 5e-5) | 8M | 0.605 | 0.671 | 0.609 | 0.693 | 0.057 → 0.036 | 1 |
+| *EffB0 baseline, 3 seeds (D9/D22)* | 5.3M | 0.663 | 0.721 | 0.647 | 0.730 | 0.117 → 0.061 | — |
+| *MobileCLIP2-S0 frozen + linear head, 3 seeds (step 1)* | 11.4M | 0.680 | 0.763 | 0.692 | 0.796 | — | — |
+
+Reading:
+- **Feature distillation is the first change that moves the EfficientNet student**: +0.045 val hi, +0.036 test hi and +0.025 val all over the baseline mean, and the first EffB0 run above the D22 bar (0.75) by more than seed noise. Single seed; 3-seed confirmation is `keepr-r3b` (seeds 0, 2).
+- **Two teachers > one** (hamza's idea): +0.014 val hi and +0.018 test hi over SigLIP2 alone (one seed each).
+- Every pair stage peaks at epoch 0–2 and then overfits (val loss rises from epoch 1); the gain comes from the KD pre-stage. Stage-1 KD loss was still falling at epoch 15 (two-teacher 1.94 → 0.76).
+- **End-to-end fine-tuning hurts the CLIP-pretrained students on val**: MobileCLIP2-S0 drops from 0.763 frozen to 0.737 fine-tuned (test rises to 0.779; noisy), and TinyCLIP is weak (0.671), in line with its 41% ImageNet zero-shot. TinyCLIP distillation was not run (hamza, 5 Dec: wrap up).
+- Decision (5 Dec): the student stays under 10M (EffB0 + two-teacher feature KD); the MobileCLIP2-S0 budget question was withdrawn because the <10M student already matches it on val. MobileCLIP2-S0 frozen stays as a reference row.
+- Cost: the SigLIP2-SO400M teacher made each KD run ~2.4 h (my estimate was 1–1.5 h); about 3× CLIP-L per photo.
+
 ---
 
 ## D24 · Event grouping for large folders: EXIF trust check + event → scene → person → burst hierarchy (PROPOSED, 5 Dec 2026)
