@@ -4,6 +4,36 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D27 · Baseline seed 0 replaced by a 4-epoch rerun: all 3 baseline seeds now use the same recipe (5 Dec 2026)
+
+**What.** Seed 0 of the EfficientNet-B0 baseline was a 10-epoch run (D9), while seeds 1 and 2 ran for 4 epochs. Qurat reran seed 0 at 4 epochs (`20261204_effb0_s0e4`, Kaggle, commit d69caa5, best epoch 0). hamza approved swapping it in (5 Dec). The checkpoint, log, preds and eval files are in `results/baseline_effb0/20261204_effb0_s0e4/`. The old 10-epoch seed 0 stays in the repo and the results sheet, marked as superseded.
+
+| Baseline seed | val all | val hi | test all | test hi | test ECE raw → T (T) | acc@80 (test) |
+|---|---|---|---|---|---|---|
+| seed 0, 10 epochs (old) | 0.673 | 0.735 | 0.656 | 0.745 | 0.070 → 0.054 (1.49) | 0.677 |
+| **seed 0, 4 epochs (new)** | 0.651 | 0.707 | 0.636 | 0.697 | 0.042 → 0.035 (1.07) | 0.664 |
+| seed 1, 4 epochs | 0.657 | 0.720 | 0.642 | 0.710 | 0.140 → 0.079 (2.27) | 0.661 |
+| seed 2, 4 epochs | 0.658 | 0.709 | 0.644 | 0.734 | 0.141 → 0.050 (2.59) | 0.677 |
+| **3 seeds, old (with the 10-epoch seed 0)** | 0.663 ± 0.009 | 0.721 ± 0.013 | 0.647 ± 0.008 | 0.730 ± 0.018 | 0.117 → 0.061 | 0.672 |
+| **3 seeds, new (all 4 epochs)** | **0.656 ± 0.004** | **0.712 ± 0.007** | **0.640 ± 0.004** | **0.714 ± 0.019** | 0.108 → 0.055 | 0.667 |
+
+**Effect on the headline numbers.** The baseline gets about 1 point weaker on val and 1.6 points weaker on test hi, so the D25 gains get larger. Final student (D25, 3 seeds): val hi 0.774, test hi 0.760, val all 0.694, test all 0.657.
+
+| | Baseline (new) | Final | Gain | Relative error cut |
+|---|---|---|---|---|
+| val hi-agree | 0.712 | 0.774 | +6.2 pts | 21% (0.288 → 0.226) |
+| test hi-agree | 0.714 | 0.760 | +4.6 pts | 16% (0.286 → 0.240) |
+| val all pairs | 0.656 | 0.694 | +3.9 pts | 11% (0.345 → 0.306) |
+| test all pairs | 0.640 | 0.657 | +1.7 pts | 5% |
+
+- The final student closes 51% of the gap between the baseline and the frozen two-teacher upper bound (val hi 0.712 → 0.833).
+- **H1 does not change**, because it compares the student with the frozen CLIP-B/16 head (0.806 test hi) and not with the baseline: 0.760 / 0.806 = **94.3%** (needs 95%). The baseline student was at 0.714 / 0.806 = 88.6% (previously 90.6%).
+- **Caveat: TTA.** The final student is scored with flip TTA and the baseline seeds are not. TTA was worth +0.00 to +0.01 in the probe, so up to ~1 point of each gain may come from TTA rather than distillation. An eval-only Kaggle job that re-scores the 3 baseline checkpoints with TTA is ready (`scripts/r3_jobs.sh base_eval`, `python -m keepr.train --predict-from`) but has not been run.
+- The 4-epoch seed 0 is better calibrated than seeds 1 and 2 (T 1.07 vs 2.3–2.6). It peaked at epoch 0, before the overconfidence that later epochs add.
+- Earlier entries (D14–D23) compared runs against the old mean (0.730 test hi). Their conclusions ("no gain over the baseline") still hold against the new mean, which is lower but well within those runs' seed noise.
+
+---
+
 ## D26 · Demo-ready app: the main page is the product, easy model swap, closed-eye flag, tests (5 Dec 2026)
 
 **What.** `/` is now the app: drop photos or a folder (or "Try sample photos"), each photo is scored once, grouped into bursts with the D19 settings, and each burst shows **Best** or **Not sure** (both of the top two). Photos are kept or skipped with a tap (Best kept by default, both on a toss-up), and the kept originals download as one zip (fflate, store only). onnxruntime runs in its own worker (`env.wasm.proxy`), so the page stays responsive on big folders; there is a progress bar with live ms/photo and a cancel. `/bursts` is folded into `/`; the feasibility pages moved under `/lab`.
@@ -99,10 +129,10 @@ Reading:
 | seed 1 | 0.688 | 0.766 | 0.660 | 0.766 | 0.074 → 0.077 (0.81) | 0.664 | 0 |
 | seed 2 | 0.695 | 0.776 | 0.667 | 0.769 | 0.073 → 0.047 (1.35) | 0.698 | 1 |
 | **mean ± sd** | **0.694 ± 0.006** | **0.774 ± 0.007** | 0.657 ± 0.012 | **0.760 ± 0.013** | 0.071 → 0.066 | 0.687 | — |
-| *EffB0 baseline, 3 seeds* | 0.663 | 0.721 | 0.647 | 0.730 ± 0.018 | 0.117 → 0.061 | — | — |
+| *EffB0 baseline, 3 seeds, all 4 epochs (D27)* | 0.656 | 0.712 | 0.640 | 0.714 ± 0.019 | 0.108 → 0.055 | 0.667 | — |
 
 Reading:
-- **D22 target met on every seed**: val hi ≥ 0.75 with the lowest seed at 0.766, 0.016 above the bar and 2.4 sd above it. Over the baseline: **+0.053 val hi, +0.030 test hi, +0.031 val all**, with the same 5.3M student and the same browser cost.
+- **D22 target met on every seed**: val hi ≥ 0.75 with the lowest seed at 0.766, 0.016 above the bar and 2.4 sd above it. Over the all-4-epoch baseline (D27): **+0.062 val hi, +0.046 test hi, +0.039 val all**, with the same 5.3M student and the same browser cost. (Against the old baseline, whose seed 0 trained for 10 epochs: +0.053, +0.030, +0.031.) The student uses flip TTA and the baseline does not; TTA is worth +0.00 to +0.01 in the probe.
 - Test hi 0.760 is above the published Phototriage numbers (Chang 2016 73.2%, SPS-MVG 74.7%, SPSNet 75.4%). Those are all-pairs accuracies on their protocol, so this is context and not a like-for-like claim.
 - The student keeps ~93% of its frozen two-teacher upper bound (0.774 / 0.833 val hi) with ~150× fewer parameters (5.3M vs ~730M for CLIP-L + SigLIP2-SO400M).
 - **Miss: calibration.** The KD student starts better calibrated than the baseline (raw ECE 0.071 vs 0.117), but temperature scaling is unreliable on it. T < 1 on seeds 0 and 1 (the model is under-confident) made test ECE slightly worse; only seed 2 improved. Fitting T on val all-pairs does not transfer well here; recheck the ECE claim per seed for the paper.
@@ -538,7 +568,7 @@ Best val accuracy was 0.673, at epoch 1. After that, train loss kept falling (0.
 - Keep 10 epochs. Epochs 2–9 cost about 33 minutes of quota and produce nothing, because best.pt is chosen at epoch 1 anyway.
 - Add stronger regularisation (more augmentation, label smoothing, soft labels, freezing early layers). That's worth an ablation later, but it changes the method. The feasibility baseline should stay simple.
 
-**Seeds 1 and 2 (29 Nov, 4 epochs, commit 5c2fa1d, run in parallel on T4 ×2, about 33 min).** High-agreement test accuracy was 0.710 (s1) and 0.735 (s2). Test ECE was 0.140 → 0.079 after scaling (T = 2.27) for s1 and 0.141 → 0.050 (T = 2.59) for s2. With 2 jobs sharing 4 CPUs, each epoch took about 480 s (versus 245 s alone), so image decoding is the bottleneck. Across 3 seeds, high-agreement accuracy is **0.730 ± 0.018** (mean ± sample std) and test ECE is 0.117 ± 0.041 before temperature scaling and 0.061 ± 0.016 after (T = 2.12 ± 0.56, fitted on val per seed). T > 1 on every seed, so the raw model is consistently overconfident. Per-run rows are in `results/results_sheet.csv`. Seed 0 used 10 epochs (best at epoch 1) while seeds 1 and 2 used 4, so seed 0 should be rerun at 4 epochs before the number is final.
+**Seeds 1 and 2 (29 Nov, 4 epochs, commit 5c2fa1d, run in parallel on T4 ×2, about 33 min).** High-agreement test accuracy was 0.710 (s1) and 0.735 (s2). Test ECE was 0.140 → 0.079 after scaling (T = 2.27) for s1 and 0.141 → 0.050 (T = 2.59) for s2. With 2 jobs sharing 4 CPUs, each epoch took about 480 s (versus 245 s alone), so image decoding is the bottleneck. Across 3 seeds, high-agreement accuracy is **0.730 ± 0.018** (mean ± sample std) and test ECE is 0.117 ± 0.041 before temperature scaling and 0.061 ± 0.016 after (T = 2.12 ± 0.56, fitted on val per seed). T > 1 on every seed, so the raw model is consistently overconfident. Per-run rows are in `results/results_sheet.csv`. Seed 0 used 10 epochs (best at epoch 1) while seeds 1 and 2 used 4, so seed 0 should be rerun at 4 epochs before the number is final. *Done 5 Dec (D27): the 4-epoch seed 0 replaces it; the 3-seed baseline is now test hi 0.714 ± 0.019, val hi 0.712.*
 
 **What it gives us.** Each seed costs about 17 minutes instead of 42, so all 3 seeds fit in one T4 ×2 session. That's enough budget left for the feature cache and the CLIP head. T = 1.49 shows the raw model is overconfident, which supports the calibration story in the paper.
 
