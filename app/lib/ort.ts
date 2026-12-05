@@ -26,7 +26,26 @@ export const SCORER = MODELS[0];
 export const resizeFor = (url: string) => MODELS.find((m) => m.url === url)?.resize ?? 256;
 
 /** Preprocessing and temperature written next to the models by `python -m keepr.export`. */
-export type ScorerMeta = { run: string; size: number; resize: number; temperature: number | null };
+export type ScorerMeta = {
+  run: string;
+  size: number;
+  resize: number;
+  temperature: number | null;
+  /** normalisation the model was trained with (ImageNet for EfficientNet, others for CLIP-style students) */
+  mean?: number[];
+  std?: number[];
+  files?: Record<string, string>;
+};
+
+/** The variant the app ships (D12). To swap in a new model, re-run `python -m keepr.export --ckpt <best.pt>`:
+ * it rewrites keepr_scorer.json, and the app picks up the file named there with no code change. */
+export const SHIPPED_VARIANT = "int8_weights";
+
+/** URL of the shipped scorer: the file keepr_scorer.json names, else the default name. */
+export function shippedModelUrl(meta: ScorerMeta | null) {
+  const f = meta?.files?.[SHIPPED_VARIANT];
+  return f ? `/models/${f}` : SCORER.url;
+}
 
 export async function loadScorerMeta(): Promise<ScorerMeta | null> {
   const res = await fetch("/models/keepr_scorer.json");
@@ -34,10 +53,18 @@ export async function loadScorerMeta(): Promise<ScorerMeta | null> {
 }
 
 let ortPromise: Promise<typeof import("onnxruntime-web")> | null = null;
+let wantProxy = false;
+
+/** Call before the first session is created: runs onnxruntime in its own worker, so the page stays
+ * responsive while a whole camera roll is scored. The speed test leaves it off (no message passing). */
+export function enableOrtProxy() {
+  wantProxy = true;
+}
 
 export function loadOrt() {
   ortPromise ??= import("onnxruntime-web").then((ort) => {
     ort.env.wasm.wasmPaths = "/ort/";
+    ort.env.wasm.proxy = wantProxy;
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
     return ort;
   });

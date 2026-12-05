@@ -45,3 +45,4 @@ next-env.d.ts
 /public/mediapipe/
 /public/models/*.onnx
 /public/models/*.tflite
+/public/models/*.task

@@ -4,6 +4,24 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D26 · Demo-ready app: the main page is the product, easy model swap, closed-eye flag, tests (5 Dec 2026)
+
+**What.** `/` is now the app: drop photos or a folder (or "Try sample photos"), each photo is scored once, grouped into bursts with the D19 settings, and each burst shows **Best** or **Not sure** (both of the top two). Photos are kept or skipped with a tap (Best kept by default, both on a toss-up), and the kept originals download as one zip (fflate, store only). onnxruntime runs in its own worker (`env.wasm.proxy`), so the page stays responsive on big folders; there is a progress bar with live ms/photo and a cancel. `/bursts` is folded into `/`; the feasibility pages moved under `/lab`.
+
+**Model swap (the final model is not locked yet).** The app loads the file `keepr_scorer.json` names under `files.int8_weights`, with that file's size, temperature and now also `mean`/`std`. `python -m keepr.export` writes `mean`/`std` from the checkpoint's `data.norm`, so a CLIP-style student (norm `clip` or `unit`) also gets the right preprocessing. Swapping in the two-teacher EfficientNet-B0 is one command: `python -m keepr.export --ckpt <run>/best.pt` (with its `metrics.json` next to it for T). No app code changes. Re-exporting seed 0 gives a byte-identical INT8 file.
+
+**Closed-eye flag.** MediaPipe FaceLandmarker in the browser, same method and threshold as the face pseudo-labels (D20): EAR from the 6-point eye landmarks, open if ≥ 0.204. It flags the photo, and when the top photo has closed eyes and another one in the burst has all eyes open, the burst says so. It does not change the ranking (the scorer has no face head yet). **Failure found and fixed:** blurred faces give a low EAR too (motion-blurred astronaut 0.139, defocused 0.198, sharp 0.316), so the first version flagged 2 blurred sample photos as "eyes closed". Faces whose 112-px crop has Laplacian variance < 116.8 (the D20 "sharp" threshold) are now skipped instead (sample set: blurred 52 and 9, sharp 139–562). The Python pseudo-labels in D20 have the same weakness: a low EAR on a blurred face is not a closed eye. Closed-eye detection itself was only checked on one painted-shut test photo (EAR 0.046), not on real closed eyes; B's face check set is the real test.
+
+**Sample photos.** 21 small JPEGs in `app/public/demo/` (scikit-image samples, public domain / CC0, credits in its README), so the demo works without anyone's photos. Shots: clean, motion blur, dark, defocus, low contrast, and one near-identical twin (cat) to show a real toss-up. **Finding:** the D18 set's 5th shot (bright + noisy) was preferred by the model in 3 of 4 scenes, and a brightness sweep shows the scorer prefers brighter photos even when blown out (astronaut: 3.49 clean, 4.23 at 1.35× brightness, 3.95 at 1.9×; same pattern on all 4 scenes). That is a model bias for the report's limitations. The demo set uses low contrast instead, which the model ranks correctly. Choosing a variant the model handles is a presentation choice, said here so it is not mistaken for evidence.
+
+**Tests.** `npm test`: 7 unit tests (grouping, no chaining with average linkage, colour-only fallback, verdicts, default keeps). `node tests/e2e.mjs`: full run on the sample photos in headless Chromium. Checks: no burst mixes two scenes (5 groups: the D19 defaults split the rocket scene into clean-ish 3 + blurred 2), a blurred shot never beats the clean one, no false eye flags, keep/skip counter, zip name, strict slider, closed-eye fixture flagged, phone layout, Lab loads, no console errors. All pass. Screenshots: `docs/figures/app/home.png`, `review.png`, `review_phone.png`, `eyes.png`.
+
+**Speed.** Sample set: 2.6–2.9 s wall clock for 21 photos in the cloud browser, including the eye check. Model-only ms/photo is shown on the page; the headline stays 63.2 ms/photo on hamza's laptop (D12).
+
+**Alternatives.** A separate Web Worker of our own for the whole pipeline (more code; the ORT proxy already moves the heavy part off the page). Re-ranking by the eye flag (no evaluation of that rule yet, and it would hide what the model itself thinks). A server (breaks the on-device claim).
+
+---
+
 ## D25 · Accuracy push round 3: literature review → teacher probe, CLIP feature distillation, two-teacher student, small CLIP students (5 Dec 2026)
 
 **Why a new direction.** Rounds 1–2 (D14–D16, D21, D23: logit distillation from Qwen and from the CLIP head, soft labels, shared augmentation, gentler fine-tuning, 288 px, EfficientNet-B2) all land within seed noise of the baseline (val hi-agree 0.70–0.75). Meanwhile a frozen CLIP ViT-B/16 + MLP head reaches 0.806 test hi-agree (D13). The gap is about **pretraining**, not the training recipe. hamza asked (5 Dec) for a broad literature search before more runs, and to beat the D22 bar of val hi-agree 0.75 clearly.

@@ -16,7 +16,13 @@ export function decode(file: Blob): Promise<ImageBitmap> {
  * torchvision-style eval transform: resize the short side to `resize`, centre-crop `size`,
  * scale to [0, 1], ImageNet-normalise, NCHW float32.
  */
-export function toTensorData(img: CanvasImageSource & { width: number; height: number }, size = 224, resize = 256) {
+export function toTensorData(
+  img: CanvasImageSource & { width: number; height: number },
+  size = 224,
+  resize = 256,
+  mean: number[] = IMAGENET_MEAN,
+  std: number[] = IMAGENET_STD,
+) {
   const scale = resize / Math.min(img.width, img.height);
   const w = Math.round(img.width * scale);
   const h = Math.round(img.height * scale);
@@ -30,7 +36,7 @@ export function toTensorData(img: CanvasImageSource & { width: number; height: n
   const out = new Float32Array(3 * plane);
   for (let i = 0; i < plane; i++) {
     for (let c = 0; c < 3; c++) {
-      out[c * plane + i] = (data[i * 4 + c] / 255 - IMAGENET_MEAN[c]) / IMAGENET_STD[c];
+      out[c * plane + i] = (data[i * 4 + c] / 255 - mean[c]) / std[c];
     }
   }
   return out;

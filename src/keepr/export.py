@@ -35,7 +35,7 @@ import pandas as pd
 import torch
 from PIL import Image
 
-from keepr.data import IMAGENET_MEAN, IMAGENET_STD, build_transform, load_pairs
+from keepr.data import build_transform, load_pairs, norm_stats
 from keepr.models import Scorer
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -84,8 +84,8 @@ def ort_session(path: Path):
 class ImageScorer:
     """Scores image files once each, with the same eval transform the training script used."""
 
-    def __init__(self, image_root: str, size: int):
-        self.root, self.tf = image_root, build_transform(size, train=False)
+    def __init__(self, image_root: str, size: int, norm: str = "imagenet"):
+        self.root, self.tf = image_root, build_transform(size, train=False, norm=norm)
 
     def tensor(self, rel: str) -> np.ndarray:
         with Image.open(os.path.join(self.root, rel)) as im:
@@ -197,6 +197,7 @@ def main(argv=None) -> None:
     torch.manual_seed(0)
     scorer, cfg, ck = load_scorer(args.ckpt)
     size = cfg.get("data", {}).get("image_size", 224)
+    norm = cfg.get("data", {}).get("norm", "imagenet")  # the app reads mean/std from keepr_scorer.json
     run = cfg.get("run_name", Path(args.ckpt).parent.name)
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -211,7 +212,7 @@ def main(argv=None) -> None:
     imgs = None
     if args.pairs:
         assert args.image_root, "--image-root is needed with --pairs"
-        imgs = ImageScorer(args.image_root, size)
+        imgs = ImageScorer(args.image_root, size, norm)
         train = load_pairs(args.pairs, "train")
         pool = sorted(set(train["img_a"]) | set(train["img_b"]))
         rng = np.random.default_rng(0)
@@ -267,7 +268,7 @@ def main(argv=None) -> None:
         temp = json.loads(mpath.read_text()).get("temperature")
     (out / "keepr_scorer.json").write_text(json.dumps({
         "run": run, "input": "input", "output": "score", "size": size, "resize": size,
-        "mean": IMAGENET_MEAN, "std": IMAGENET_STD, "temperature": temp,
+        "mean": list(norm_stats(norm)[0]), "std": list(norm_stats(norm)[1]), "temperature": temp,
         "note": "P(A preferred) = sigmoid((score_A - score_B) / temperature). Resize short side to `resize`, centre-crop `size`.",
         "files": {k: v.name for k, v in files.items()},
     }, indent=2) + "\n")
