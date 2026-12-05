@@ -1,8 +1,8 @@
 # Keepr feasibility memo (draft for the supervisor)
 
-Version 1.1 · 5 Dec 2026 · Team Keepr (AI341) · Draft by hamza; numbers from `docs/planning/feasibility_checklist.md` (Scorecard v2.5)
+Version 1.2 · 5 Dec 2026 · Team Keepr (AI341) · Draft by hamza; numbers from `docs/planning/feasibility_checklist.md` (Scorecard v2.5)
 
-_1.1: 3-seed plots, abstain gain, teacher numbers made exact; distillation section waits on seeds 1–2 (placeholders marked **TBD**)._
+_1.2: distillation 3-seed result filled in (D14). 1.1: 3-seed plots, abstain gain, exact teacher numbers._
 
 ## Recommendation
 
@@ -33,18 +33,17 @@ Plots (3 seeds, test): [reliability before/after T](../results/figures/scorecard
 
 The roadmap's method distils a large judge into the small student. The Qwen2.5-VL-7B judge labelled all 10,940 train pairs in both orders (≈5.4 GPU-hours). Its verdict flips with the order on 93% of pairs: only **7.3%** are order-consistent, and it picks the photo shown **second 96%** of the time (D15). Averaging the two orders' log-odds cancels that shift, but leaves weak, near-50/50 targets.
 
-| Run (EfficientNet-B0, 4 epochs, λ = 0.5) | val acc | test hi-agree | ECE raw |
+| Run (EfficientNet-B0, 4 epochs, distilled with λ = 0.5) | val acc | test hi-agree | ECE raw → after T |
 |---|---|---|---|
-| Baseline, 3 seeds | 0.663 ± 0.009 | 0.730 ± 0.018 | 0.117 |
-| Distilled, seed 0 | 0.663 | 0.679 | 0.044 |
-| Distilled, 3 seeds | **TBD** | **TBD** | **TBD** |
+| Baseline, 3 seeds | 0.663 ± 0.009 | 0.730 ± 0.018 | 0.117 → 0.061 |
+| Distilled, 3 seeds | 0.660 ± 0.008 | 0.714 ± 0.031 | 0.057 → 0.046 |
 
-Reading so far (one seed): no accuracy gain, better calibration. **TBD:** the 3-seed verdict, and whether the CLIP-head teacher (0.806) is tried next.
+**Verdict: no accuracy gain, calibration error halved.** The test gap (−0.016) is well inside seed noise (±0.03 on 290 pairs), so it is neither a gain nor a loss. Raw ECE drops from 0.117 to 0.057 and the fitted temperature from about 2 to about 1.1, so the distilled student comes out of training nearly calibrated. We keep the VLM teacher in the paper as a calibration regulariser and an honest negative result for accuracy. Next teacher: the CLIP head (0.806 test), cross-fitted by series so it never scores pairs it trained on.
 
 ## Risks and what we do about them
 
 1. **Accuracy is short of target (0.663 vs 0.70 by 12 Dec).** Planned fixes, in order: the same crop and flip for both photos of a pair, soft labels (vote fractions), gentler fine-tuning (val loss rises after epoch 1, so the model overfits), then a larger input size.
-2. **The VLM teacher is position-biased.** It picks the photo shown second 96% of the time. Averaging both orders removes the bias, but little signal is left, and distillation has given no accuracy gain so far (calibration did improve, ECE 0.117 → about 0.04). Next we try the CLIP head (0.806) as the teacher instead.
+2. **The VLM teacher is position-biased.** It picks the photo shown second 96% of the time. Averaging both orders removes the bias, but little signal is left, and distillation gives no accuracy gain over 3 seeds (calibration did improve, ECE 0.117 → 0.057). Next we try the CLIP head (0.806) as the teacher instead.
 3. **H1 (≥ 95% of CLIP) is missed on test (0.91).** If the fixes above don't close the gap, we narrow the claim to "within 10% of CLIP at 8× fewer parameters, calibrated, in the browser".
 
 ## Fallback
