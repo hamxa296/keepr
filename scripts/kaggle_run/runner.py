@@ -1,4 +1,4 @@
-"""Kaggle script kernel: clone keepr at a pinned ref, find the inputs, run one shell job per GPU.
+﻿"""Kaggle script kernel: clone keepr at a pinned ref, find the inputs, run one shell job per GPU.
 
 This file is a template. `scripts/kaggle_run/push.py` fills in REF and JOBS, writes it with a
 kernel-metadata.json into a temp folder, and pushes it with `python -m kaggle kernels push`.
@@ -18,10 +18,10 @@ SETUP = __SETUP__  # shell command run once after pip install, before the jobs (
 
 t0 = time.time()
 print("SCRIPT_START_UTC", datetime.datetime.utcnow().isoformat(), flush=True)
-print(subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"],
-                     capture_output=True, text=True).stdout, flush=True)
+print(subprocess.run("nvidia-smi --query-gpu=name,memory.total --format=csv || echo no GPU",
+                     shell=True, capture_output=True, text=True).stdout, flush=True)
 
-REPO = "/kaggle/working/keepr"
+REPO = "/tmp/keepr"  # not under /kaggle/working, so the repo is not saved as output
 subprocess.run(["git", "clone", "-q", "https://github.com/hamxa296/keepr.git", REPO], check=True)
 subprocess.run(["git", "-C", REPO, "checkout", "-q", REF], check=True)
 COMMIT = subprocess.run(["git", "-C", REPO, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()

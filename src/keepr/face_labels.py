@@ -184,13 +184,14 @@ def main(argv=None):
     lines = []
 
     # --- CEW: EAR (and blink) threshold for eyes open
+    def eye_state(p):  # file or folder name says closed/open (CEW: closed_eye_*, ClosedFace/, OpenFace/)
+        r = os.path.relpath(p, a.cew).lower()
+        return 0.0 if "close" in r else (1.0 if "open" in r else None)
     cew = sorted(p for p in glob.glob(os.path.join(a.cew, "**", "*.*"), recursive=True)
-                 if os.path.basename(p).lower().startswith(("open", "closed")))
-    cew_y = {p: {"eyes_open": 0.0 if os.path.basename(p).lower().startswith("closed") else 1.0} for p in cew}
+                 if p.lower().endswith((".jpg", ".jpeg", ".png", ".bmp")) and eye_state(p) is not None)
+    cew_y = {p: {"eyes_open": eye_state(p)} for p in cew}
     cdf = first_face(run_many(cew, a.model, 30, a.workers), cew_y)
     lines.append(f"CEW: {len(cew)} images, face found in {len(cdf)} ({len(cdf) / max(len(cew), 1):.3f})")
-    t_ear = fit_and_report("eyes_open from EAR (CEW)", cdf.ear.to_numpy(), cdf.eyes_open.to_numpy(), True, lines)
-    t_blink = fit_and_report("eyes_open from 1-blink (CEW)", 1 - cdf.blink.to_numpy(), cdf.eyes_open.to_numpy(), True, lines)
 
     # --- CelebA: smile, blur, eyeglasses
     attr_csv = glob.glob(os.path.join(a.celeba, "**", "list_attr_celeba.csv"), recursive=True)[0]
@@ -198,10 +199,17 @@ def main(argv=None):
     attr = attr.sample(n=min(a.celeba_n, len(attr)), random_state=0)
     img_dir = os.path.dirname(glob.glob(os.path.join(a.celeba, "**", "000001.jpg"), recursive=True)[0])
     paths = [os.path.join(img_dir, f) for f in attr.image_id]
-    lab = {p: {"smile": float(r.Smiling == 1), "eyeglasses": int(r.Eyeglasses == 1), "blurry": int(r.Blurry == 1)}
+    lab = {p: {"smile": float(r.Smiling == 1), "eyeglasses": int(r.Eyeglasses == 1), "blurry": int(r.Blurry == 1), "narrow": int(r.Narrow_Eyes == 1)}
            for p, r in zip(paths, attr.itertuples())}
     adf = first_face(run_many(paths, a.model, 30, a.workers), lab)
     lines.append(f"CelebA: {len(paths)} sampled, face found in {len(adf)} ({len(adf) / max(len(paths), 1):.3f})")
+    eye = cdf[["ear", "blink", "eyes_open"]]
+    if eye.eyes_open.nunique() < 2:  # this CEW copy has closed-eye faces only: CelebA faces without
+        open_ = adf[adf.narrow == 0][["ear", "blink"]].assign(eyes_open=1.0)  # Narrow_Eyes stand in as "open"
+        lines.append(f"CEW has one class only; {len(open_)} CelebA faces (Narrow_Eyes = 0) used as eyes-open examples")
+        eye = pd.concat([eye, open_], ignore_index=True)
+    t_ear = fit_and_report("eyes_open from EAR", eye.ear.to_numpy(), eye.eyes_open.to_numpy(), True, lines)
+    t_blink = fit_and_report("eyes_open from 1-blink", 1 - eye.blink.to_numpy(), eye.eyes_open.to_numpy(), True, lines)
     t_smile = fit_and_report("smile from smile_score (CelebA)", adf.smile_score.to_numpy(), adf.smile.to_numpy(), True, lines)
     t_sharp = fit_and_report("sharp from blur_var (CelebA !Blurry)", adf.blur_var.to_numpy(), 1 - adf.blurry.to_numpy(), True, lines)
     for g in (0, 1):  # EAR is less reliable with glasses: log how the EAR rule behaves on each group
