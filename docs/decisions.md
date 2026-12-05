@@ -4,6 +4,19 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D16 · Feasibility scorecard, 2 plots, phone-set protocol (5 Dec 2026)
+
+**What.** Scorecard filled (checklist v2.5), 2 plots from the 3 baseline seeds (`scripts/scorecard_plots.py` → `results/figures/scorecard_*.png`, numbers in `scorecard_numbers.json`), memo 1.1 with a teacher section waiting on distillation seeds 1–2, and the shifted phone-set protocol with a Label Studio config and `scripts/phone_set.py` (clean + strip EXIF, make pair tasks, collect votes).
+
+**Choices.** Plots use all 3 seeds (seed curves thin, mean bold) instead of seed 0 alone, since seed 0 is the 10-epoch outlier (D9). Temperature is fit per seed on its own val predictions, as in D7. The phone set is labelled as **pairs** with random left/right order and a "Can't decide" option, not as "pick the best of the series": pairs give a `vote_frac` comparable with Phototriage, random order cancels rater position bias (the failure we saw in the VLM teacher, D15), and toss-ups are kept for the abstention analysis. Alternative considered: Label Studio's `Pairwise` tag; rejected because it has no "can't decide" option.
+
+**Results to log (failures and passes).**
+- Pass: data, seed stability (val std 0.009), browser speed (63.2 ms), trust (ECE 0.117 ± 0.041 → 0.061 ± 0.016).
+- Grey zone: student val accuracy 0.663, 0.017 below the 0.68 go line.
+- Miss: abstain-on-20% gain is +2.4 ± 0.7 pts, below the checklist's 3 pts and far below H3's 5 pts. The trust row passes on ECE only.
+- Miss: student ÷ CLIP = 0.91 on test high-agreement (H1 needs 0.95).
+- Note: two sessions filled the scorecard at the same time on 5 Dec; the seed-0-only plot copies were replaced by the 3-seed plots, and the memo was edited in place (1.0 → 1.1) rather than duplicated.
+
 ## D15 · Distillation seeds 1-2 use λ = 0.5; the Qwen teacher is strongly position-biased (4 Dec 2026)
 
 **Decision.** Distillation seeds 1 and 2 run with `weighting=none`, `lambda=0.5`, `T_teacher=1.39`, the same settings as seed 0 (`20261204_effb0kd_none_s0`). The teacher CSV is attached from the Kaggle dataset `hamxa296/keepr-qwen7b`.

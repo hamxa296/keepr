@@ -14,7 +14,7 @@ snapshots. Each doc has one latest version that contains everything, so read onl
 
 - [Research Roadmap](docs/planning/roadmap.md) (v1.3): gap, hypotheses, method, experiments, risks
 - [Paper Summaries](docs/planning/paper_summaries.md) (v1.3): 24 papers, what each gives us
-- [Feasibility Checklist](docs/planning/feasibility_checklist.md) (v2.4): the 27 Nov to 4 Dec sprint
+- [Feasibility Checklist](docs/planning/feasibility_checklist.md) (v2.5): the 27 Nov to 4 Dec sprint
 - [Changelog](docs/planning/CHANGELOG.md)
 
 ## Repository layout

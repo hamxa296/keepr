@@ -4,11 +4,12 @@
   Versioned planning doc. The Markdown file is the source of truth for diffs;
   the PDF next to it is a snapshot of the same version. See docs/planning/README.md.
 -->
-> **Version 2.4** · 28 Nov 2026 · PDF snapshot: [`Keepr_Feasibility_Checklist_v2.4.pdf`](Keepr_Feasibility_Checklist_v2.4.pdf)
+> **Version 2.5** · 5 Dec 2026 · PDF snapshot: [`Keepr_Feasibility_Checklist_v2.5.pdf`](Keepr_Feasibility_Checklist_v2.5.pdf)
 > This is the only version to read. Older versions are in [`archive/`](archive/). Changes: [CHANGELOG](CHANGELOG.md).
 
 | Version | Date | Changes |
 |---|---|---|
+| 2.5 | 5 Dec 2026 | Scorecard filled with real numbers (grey zone on val accuracy, H1 ratio miss, teacher position bias); 2 scorecard plots; phone-set protocol linked |
 | 2.4 | 28 Nov 2026 | Roles named Person A, B and C instead of by name; the team decides who takes which |
 | 2.3 | 28 Nov 2026 | Kaggle-only: no lab GPU is confirmed (the A2000 may come on Mon 30 Nov and is optional). Phototriage is already a private Kaggle dataset shared with the team. Code runs from the GitHub repo inside thin Kaggle notebooks; images pre-resized to 256 px; T4 ×2 sessions run two jobs at once; run outputs shared as Kaggle datasets instead of Drive; quota split per person |
 | 2.2 | 28 Nov 2026 | No 4090: compute is now the lab RTX A2000 (12 GB) plus Kaggle T4 (30 h/week per teammate, 90 h total). VLM teacher runs in 4-bit on the A2000 or fp16 across Kaggle T4 ×2. Phototriage shared as a private Kaggle dataset. Seeds and ablations spread across all three Kaggle quotas |
@@ -90,7 +91,7 @@ First real result.
 - [ ] **[A]** Train the baseline on Kaggle (one T4 of a T4 ×2 session): 224 px, batch 32, AdamW, learning rate 1e-4, about 10 epochs, seed 0 (`configs/baseline_effb0.yaml`). Save the checkpoint and `preds/val_seed0.csv`.
 - [ ] **[A]** Run the feature cache for EfficientNet-B0 **and CLIP ViT-B/16**, on the other T4 of the same session, and publish `feats/` as a Kaggle dataset.
 - [ ] **[B]** Run `eval.py` on A's predictions and record validation pair accuracy in the scorecard.
-- [ ] **[B]** Write the protocol for the shifted phone-photo set: ask 5 friends for 20–30 burst series each, with consent; set up Label Studio.
+- [x] **[B]** Write the protocol for the shifted phone-photo set: ask 5 friends for 20–30 burst series each, with consent; set up Label Studio. Protocol and Label Studio config done Sat 5 Dec ([`docs/phone_set_protocol.md`](../phone_set_protocol.md)); asking friends is still to do.
 - [ ] **[C]** Browser speed test with the placeholder model: average milliseconds per photo over 50 photos.
 
 **Done when:** a real validation pair accuracy is in the scorecard. Go if ≥ 0.68 (Chang's much larger VGG got 0.73).
@@ -132,7 +133,7 @@ Buffer, face labels, memo, decision.
 - [ ] **[All]** Wednesday is a buffer: fix whatever failed. B and C each rerun one training job on Kaggle so all three can explain training in the viva.
 - [ ] **[A]** Wednesday: first pass of face pseudo-labels into `data/face_labels.csv` (see "Face-head labels" below).
 - [ ] **[B]** Wednesday–Thursday: hand-label the face check set, about 200 Phototriage face crops across portrait, group and selfie series (a few hours). Save as `data/face_check.csv`.
-- [ ] **[B]** Thursday: fill the scorecard and make 2 plots (reliability diagram, risk–coverage).
+- [x] **[B]** Thursday: fill the scorecard and make 2 plots (reliability diagram, risk–coverage). Done Sat 5 Dec.
 - [ ] **[C]** Thursday: 3 app screenshots plus the browser speed number.
 - [ ] **[A]** Thursday: write the 1-page memo with a recommendation and show it to your supervisor.
 - [ ] **[All]** Friday: apply the decision rule and record the decision in the repo README.
@@ -160,16 +161,22 @@ No dependency on the VLM teacher, and almost no hand labelling.
 
 | Check | Go if | Switch if | Number | Pass? |
 |---|---|---|---|---|
-| Data access | Phototriage on disk by Sat | No Phototriage and no FGAesthetics | Phototriage on Kaggle 28 Nov | Pass |
-| Small model (val pair accuracy) | ≥ 0.68 | ≤ 0.62 after tuning | 0.663 (3 seeds; test hi-agree 0.730) | Grey zone |
-| Stable over 3 seeds | std ≤ 0.02 | Results jump around a lot | val std 0.009, test std 0.018 | Pass |
-| Browser speed (ms per photo) | < 100 ms | > 300 ms even at INT8 | 63.2 ms (INT8 weights-only, 4.3 MB) | Pass |
-| Trust (ECE before T / abstain gain) | ECE > 0.05 or gain ≥ 3 points | Not a switch: a weaker story only | ECE 0.117 → 0.061 after T; abstain-20% gain +2.4 pts | Pass |
-| CLIP ViT-B/16 head baseline (val pair accuracy) | — (reference for H1) | — | 0.670 val, 0.806 test hi-agree (MLP head) | — |
-| Student ÷ CLIP accuracy | ≥ 0.95 is on track for H1 | Not a switch: shrink the H1 claim | 0.99 val, 0.91 test hi-agree | Mixed: H1 missed on test |
-| VLM teacher (bonus) | ≥ 60% on order-consistent pairs | Not a switch: drop the teacher | 0.892, but only 7% of pairs are order-consistent | Pass on paper; weak in practice |
+| Data access | Phototriage on disk by Sat | No Phototriage and no FGAesthetics | Phototriage on Kaggle (`hamxa296/phototriage-keepr`) on Sat 28 Nov; 10,940 train pairs | **Pass** |
+| Small model (val pair accuracy) | ≥ 0.68 | ≤ 0.62 after tuning | 0.663 ± 0.009 (EfficientNet-B0, 3 seeds, all val pairs). Test high-agreement 0.730 ± 0.018 | **Grey zone** (0.017 short of go, 0.043 above switch) |
+| Stable over 3 seeds | std ≤ 0.02 | Results jump around a lot | val std 0.009, test high-agreement std 0.018. A Kaggle rerun of seed 1 matched to within 0.001 (D14) | **Pass** |
+| Browser speed (ms per photo) | < 100 ms | > 300 ms even at INT8 | 63.2 ms (EfficientNet-B0 scorer, INT8 weights-only, 4.3 MB, wasm, D12) | **Pass** |
+| Trust (ECE before T / abstain gain) | ECE > 0.05 or gain ≥ 3 points | Not a switch: a weaker story only | ECE 0.117 ± 0.041 before T → 0.061 ± 0.016 after (test). Abstaining on the least sure 20% lifts accuracy 0.647 → 0.672 (+2.4 ± 0.7 pts) | **Pass** on ECE; gain alone is 0.6 pts short |
+| CLIP ViT-B/16 head baseline (val pair accuracy) | — (reference for H1) | — | val 0.670, test high-agreement 0.806 ± 0.026 (frozen features + MLP head, 3 seeds, D13) | reference |
+| Student ÷ CLIP accuracy | ≥ 0.95 is on track for H1 | Not a switch: shrink the H1 claim | 0.99 on val (0.663 / 0.670), **0.91 on test high-agreement** (0.730 / 0.806) | **Miss** on the H1 test set |
+| VLM teacher (bonus) | ≥ 60% on order-consistent pairs | Not a switch: drop the teacher | Qwen2.5-VL-7B: 0.892 on order-consistent val pairs, but only 7.3% of pairs are order-consistent; it picks the photo shown **second** 96% of the time (D15). Distillation seed 0: val 0.663, no gain (D14) | Gate passes on paper; **teacher not useful as is** |
 
-Numbers filled 5 Dec 2026 from `results/baseline_effb0/*/metrics.json`, D12, D13, D14. Plots: [`reliability.png`](../../results/figures/reliability_s0.png), [`risk_coverage.png`](../../results/figures/risk_coverage_s0.png).
+Numbers come from `results/results_sheet.csv`, `results/feat_heads/summary.csv` and `results/figures/scorecard_numbers.json` (filled Sat 5 Dec 2026). ECE is on test pairs with 15 bins; T is fit on each seed's val predictions (D7). Seed 0 of the baseline trained for 10 epochs (best at epoch 1), seeds 1–2 for 4 (D9).
+
+**Plots** (made by `scripts/scorecard_plots.py` from the 3 baseline seeds' prediction CSVs in the `keepr-preds` Kaggle dataset):
+- [`results/figures/scorecard_reliability.png`](../../results/figures/scorecard_reliability.png): reliability diagram before and after temperature scaling. Before, the model is over-confident (bars below the diagonal at high confidence); after, the bars sit on the diagonal.
+- [`results/figures/scorecard_risk_coverage.png`](../../results/figures/scorecard_risk_coverage.png): accuracy on the pairs the model answers, as it abstains on more of the least-confident pairs.
+
+**Reading against the rule.** Rows 1, 3 and 4 pass; row 2 is in the grey zone, so the rule does not give a clean go. This is the "borderline" case below: keep the app and face heads, keep Phototriage for the ranking head, and re-check val accuracy at the 12 Dec checkpoint (see the 1-page memo, [`docs/memo_feasibility.md`](../memo_feasibility.md)). The README records a **proposed GO**, to be confirmed by the team.
 
 **Decision rule:** stay on the Phototriage plan if the first four rows pass. Otherwise switch to the simpler culler (face-state heads trained on CEW/CelebA + an image-quality head). It's the same app and team, and nothing built this week is wasted.
 

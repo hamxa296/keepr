@@ -1,6 +1,8 @@
 # Keepr feasibility memo (draft for the supervisor)
 
-Version 1.0 · 5 Dec 2026 · Team Keepr (AI341) · Draft by hamza; numbers from `docs/planning/feasibility_checklist.md` (Scorecard)
+Version 1.1 · 5 Dec 2026 · Team Keepr (AI341) · Draft by hamza; numbers from `docs/planning/feasibility_checklist.md` (Scorecard v2.5)
+
+_1.1: 3-seed plots, abstain gain, teacher numbers made exact; distillation section waits on seeds 1–2 (placeholders marked **TBD**)._
 
 ## Recommendation
 
@@ -21,11 +23,23 @@ Version 1.0 · 5 Dec 2026 · Team Keepr (AI341) · Draft by hamza; numbers from 
 | Student val pair accuracy | ≥ 0.68 | 0.663 (test high-agreement 0.730 ± 0.018) | Grey zone |
 | Stable over 3 seeds | std ≤ 0.02 | 0.009 val, 0.018 test | Pass |
 | Browser speed | < 100 ms/photo | 63.2 ms | Pass |
-| Trust | ECE > 0.05 or abstain gain ≥ 3 pts | ECE 0.117 → 0.061 after T | Pass |
+| Trust | ECE > 0.05 or abstain gain ≥ 3 pts | ECE 0.117 → 0.061 after T; abstain on 20%: +2.4 pts | Pass (on ECE) |
 | Student ÷ CLIP | ≥ 0.95 | 0.99 val, 0.91 test | H1 missed on test |
-| VLM teacher (bonus) | ≥ 60% on order-consistent pairs | 0.892, but on only 7% of pairs | Weak |
+| VLM teacher (bonus) | ≥ 60% on order-consistent pairs | 0.892, but only 7.3% of pairs are order-consistent | Weak |
 
-Plots: `results/figures/reliability_s0.png`, `results/figures/risk_coverage_s0.png`.
+Plots (3 seeds, test): [reliability before/after T](../results/figures/scorecard_reliability.png): over-confident before, on the diagonal after; [risk–coverage](../results/figures/scorecard_risk_coverage.png): accuracy rises from 0.647 to 0.672 when the model skips its least sure 20%.
+
+## Teacher and distillation
+
+The roadmap's method distils a large judge into the small student. The Qwen2.5-VL-7B judge labelled all 10,940 train pairs in both orders (≈5.4 GPU-hours). Its verdict flips with the order on 93% of pairs: only **7.3%** are order-consistent, and it picks the photo shown **second 96%** of the time (D15). Averaging the two orders' log-odds cancels that shift, but leaves weak, near-50/50 targets.
+
+| Run (EfficientNet-B0, 4 epochs, λ = 0.5) | val acc | test hi-agree | ECE raw |
+|---|---|---|---|
+| Baseline, 3 seeds | 0.663 ± 0.009 | 0.730 ± 0.018 | 0.117 |
+| Distilled, seed 0 | 0.663 | 0.679 | 0.044 |
+| Distilled, 3 seeds | **TBD** | **TBD** | **TBD** |
+
+Reading so far (one seed): no accuracy gain, better calibration. **TBD:** the 3-seed verdict, and whether the CLIP-head teacher (0.806) is tried next.
 
 ## Risks and what we do about them
 

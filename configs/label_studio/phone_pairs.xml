@@ -1,0 +1,33 @@
+<!--
+  Label Studio labelling config for the shifted phone-photo set (docs/phone_set_protocol.md).
+  One task = one pair of photos from the same burst/series. Left/right order is randomised
+  per task by scripts/phone_set.py (the task stores left_is_a), so raters' position bias
+  averages out. "Can't decide" is allowed on purpose: toss-ups are data, not errors.
+-->
+<View>
+  <Header value="Which photo would you keep? (same moment, pick the better one)"/>
+  <View style="display: flex; gap: 12px;">
+    <View style="flex: 50%">
+      <Header value="Left" size="5"/>
+      <Image name="left" value="$left" maxWidth="100%"/>
+    </View>
+    <View style="flex: 50%">
+      <Header value="Right" size="5"/>
+      <Image name="right" value="$right" maxWidth="100%"/>
+    </View>
+  </View>
+  <Choices name="pick" toName="left" choice="single-radio" required="true" showInline="true">
+    <Choice value="Left" hotkey="1"/>
+    <Choice value="Right" hotkey="2"/>
+    <Choice value="Can't decide" hotkey="3"/>
+  </Choices>
+  <Choices name="reason" toName="left" choice="multiple" showInline="true">
+    <Header value="Why? (optional, tick any)" size="6"/>
+    <Choice value="eyes"/>
+    <Choice value="smile / expression"/>
+    <Choice value="sharpness / blur"/>
+    <Choice value="framing"/>
+    <Choice value="lighting"/>
+    <Choice value="other"/>
+  </Choices>
+</View>

@@ -38,6 +38,11 @@ Versions follow `MAJOR.MINOR` (see [README](README.md)). Newest first.
 
 ## Feasibility Checklist
 
+### 2.5 — 5 Dec 2026
+- **Scorecard filled** with real numbers: data, seed stability, browser speed and trust pass; student val accuracy 0.663 is in the grey zone; student ÷ CLIP is 0.99 on val but 0.91 on test high-agreement (H1 miss); the Qwen teacher passes the gate on paper but is order-consistent on only 7.3% of pairs.
+- **2 scorecard plots** from the 3 baseline seeds (`scripts/scorecard_plots.py`): reliability before/after temperature scaling, risk–coverage with the abstain-on-20% point.
+- Phone-photo protocol and Label Studio config done (`docs/phone_set_protocol.md`); links to the feasibility memo.
+
 ### 2.4 — 28 Nov 2026
 - Roles are Person A (GPU + training), Person B (data + evaluation) and Person C (app + deployment), not tied to names.
 
