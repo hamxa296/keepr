@@ -1,0 +1,16 @@
+{
+ "id": "hamxa296/keepr-distill-s12",
+ "title": "keepr-distill-s12",
+ "code_file": "run.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_internet": true,
+ "dataset_sources": [
+  "hamxa296/phototriage-keepr",
+  "hamxa296/keepr-qwen7b"
+ ],
+ "competition_sources": [],
+ "kernel_sources": []
+}
