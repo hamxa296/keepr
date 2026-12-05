@@ -13,7 +13,8 @@ and scores every variant on the test pairs so the accuracy drop is measured, not
         --pairs data/processed/pairs.csv --image-root $DATA --out /kaggle/working/export
 
 Writes to --out (default app/public/models, served by `npm run dev`):
-    keepr_scorer_fp32.onnx         FP32, input "input" [N,3,224,224], output "score" [N]
+    keepr_scorer_fp32.onnx         FP32, input "input" [N,3,224,224], outputs "score" [N] and
+                                   "embed" [N,1280] (L2-normalised pooled features, for burst grouping)
     keepr_scorer_int8_weights.onnx INT8 weights only (stored small, computed in FP32)
     keepr_scorer_int8_dynamic.onnx INT8 weights, activations quantised at run time
     keepr_scorer_int8_static_<m>.onnx INT8 weights + activations (QDQ, per-channel), if --pairs given
@@ -51,10 +52,26 @@ def load_scorer(ckpt_path: str) -> tuple[Scorer, dict, dict]:
     return scorer.eval(), cfg, ck
 
 
+class ScoreAndEmbed(torch.nn.Module):
+    """Scorer with a second output: the pooled backbone features (the head's input), L2-normalised.
+    The app groups photos into bursts by cosine similarity of `embed`, so grouping costs no extra pass
+    and no second model. `score` stays output 0, so code that reads only the first output is unchanged."""
+
+    def __init__(self, scorer: Scorer):
+        super().__init__()
+        self.scorer = scorer
+
+    def forward(self, x: torch.Tensor):
+        f = self.scorer.backbone(x)
+        return self.scorer.head(f).squeeze(-1), torch.nn.functional.normalize(f, dim=-1)
+
+
 def export_fp32(scorer: Scorer, path: Path, size: int) -> None:
     dummy = torch.randn(2, 3, size, size)
-    torch.onnx.export(scorer, (dummy,), str(path), input_names=["input"], output_names=["score"],
-                      dynamic_axes={"input": {0: "n"}, "score": {0: "n"}}, opset_version=OPSET, dynamo=False)
+    torch.onnx.export(ScoreAndEmbed(scorer).eval(), (dummy,), str(path), input_names=["input"],
+                      output_names=["score", "embed"],
+                      dynamic_axes={"input": {0: "n"}, "score": {0: "n"}, "embed": {0: "n"}},
+                      opset_version=OPSET, dynamo=False)
 
 
 def ort_session(path: Path):

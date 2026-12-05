@@ -67,6 +67,17 @@ export async function run(session: InferenceSession, data: Float32Array, size = 
   return out[session.outputNames[0]].data as Float32Array;
 }
 
+/** Runs the scorer once and returns its score and, when the model has it, the `embed` output
+ * (L2-normalised pooled features, used for burst grouping). Older exports have no `embed`. */
+export async function runScorer(session: InferenceSession, data: Float32Array, size = 224) {
+  const ort = await loadOrt();
+  const input = new ort.Tensor("float32", data, [1, 3, size, size]);
+  const out = await session.run({ [session.inputNames[0]]: input });
+  const score = (out[session.outputNames[0]].data as Float32Array)[0];
+  const embed = session.outputNames.includes("embed") ? Float32Array.from(out.embed.data as Float32Array) : null;
+  return { score, embed };
+}
+
 export async function loadLabels(): Promise<string[]> {
   const res = await fetch("/models/imagenet_labels.json");
   return res.ok ? res.json() : [];

@@ -12,6 +12,10 @@ below the threshold. For feasibility week it holds the three role-C checks:
 | `/onnx` | Day 1: "hello world" ONNX, a pretrained MobileNet running with onnxruntime-web |
 | `/speed` | Day 2: browser speed test, average ms per photo over 50 photos (Day 3: pick the real model) |
 | `/rank` | Day 3: our trained scorer ranks a burst you pick and marks the Best photo |
+| `/bursts` | Burst grouping + "Best" badge: groups a camera roll into bursts, Best or Not sure in each (D18) |
+
+Screenshots are in `docs/figures/app/` (Playwright, deviceScaleFactor 2). The demo bursts come from
+`python scripts/make_demo_bursts.py` (scikit-image sample photos, synthetic blur/noise/exposure).
 
 ## Run it
 
@@ -41,6 +45,9 @@ None of these files, nor any `.onnx`, are committed.
   (`--pairs`, see `src/keepr/export.py`); copy them into `public/models/` to time them.
   It also offers WebGPU where the browser has it. Copy puts the row on the clipboard,
   tab-separated, ready to paste into the scorecard.
+- `/bursts` needs a model exported after 5 Dec: `python -m keepr.export` now adds a second output,
+  `embed` (pooled features), used for grouping. The score output is unchanged. With an older file
+  the page still works but groups by colour layout only, and says so.
 - BlazeFace short range is tuned for faces within about 2 m of the camera (selfies, portraits).
   Small faces in wide group shots can be missed; note that when you report the 20-photo check.
 - This is Next.js 16: read `node_modules/next/dist/docs/` before changing framework code
