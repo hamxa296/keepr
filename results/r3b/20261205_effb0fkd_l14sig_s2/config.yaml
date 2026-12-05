@@ -1,0 +1,37 @@
+data:
+  image_root: /kaggle/input/datasets/hamxa296/phototriage-keepr/train_val
+  image_size: 224
+  limit: null
+  num_workers: 2
+  pairs_csv: data/processed/pairs.csv
+eval:
+  ece_bins: 15
+  test_agreement_threshold: 0.7
+  tta: true
+model:
+  backbone: efficientnet_b0
+  pretrained: true
+output_dir: /kaggle/working/outputs
+run_name: 20261205_effb0fkd_l14sig_s2
+seed: 2
+train:
+  amp: true
+  batch_size: 32
+  epochs: 4
+  feat_kd:
+    drop_p: 0.25
+    lambda: 1.0
+    pretrain_batch: 64
+    pretrain_epochs: 15
+    pretrain_lr: 0.0005
+    pretrain_scale:
+    - 0.35
+    - 1.0
+    proj_hidden: 1024
+    teachers:
+    - clip_l14
+    - siglip2_so400m
+  lr: 0.0001
+  optimizer: adamw
+  soft_labels: false
+  weight_decay: 0.01
