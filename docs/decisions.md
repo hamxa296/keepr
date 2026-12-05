@@ -4,6 +4,32 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D23 · Round 2 of the accuracy push: soft + shared on 3 seeds, a middle fine-tuning setting, EfficientNet-B2 (5 Dec 2026)
+
+**What.** Follow-ups to D16, run on Kaggle T4 ×2 (`keepr-softshared-a`, `keepr-softshared-b` at commit 3a20195; `keepr-effb2`). Files in `results/ablations/<run>/`, rows in `results/results_sheet.csv`. Val high-agreement (D22's new checkpoint metric, 642 pairs) is shown next to val on all pairs.
+
+| Run | val all | **val hi-agree** | test hi-agree | test all | ECE raw |
+|---|---|---|---|---|---|
+| Baseline seed 1 (reference) | 0.657 | | 0.710 | 0.642 | 0.140 |
+| Soft labels only, seed 1, 4 ep (D16) | 0.662 | **0.746** | 0.721 | 0.646 | 0.049 |
+| Soft + shared, 6 ep, seed 0 | 0.648 | 0.706 | 0.703 | 0.646 | 0.055 |
+| Soft + shared, 6 ep, seed 1 | 0.646 | 0.710 | 0.721 | 0.658 | 0.044 |
+| Soft + shared, 6 ep, seed 2 | 0.669 | 0.718 | 0.734 | 0.640 | 0.053 |
+| **Soft + shared, 3 seeds** | 0.654 ± 0.013 | 0.711 ± 0.006 | 0.720 ± 0.016 | 0.648 ± 0.009 | 0.051 |
+| Middle fine-tuning (backbone lr 3e-5, none frozen), seed 1 | 0.639 | 0.692 | 0.669 | 0.607 | 0.063 |
+| EfficientNet-B2 (7.7M), seed 1 | pending | | | | |
+| EfficientNet-B2, soft + shared, 6 ep, seed 1 | pending | | | | |
+
+**Reading.**
+- **Combining soft labels and shared augmentation does not add up.** Over 3 seeds it is no better than the baseline on any accuracy metric (val all 0.654 vs 0.663; test hi-agree 0.720 vs 0.730) and worse than soft labels alone on seed 1 (val hi-agree 0.710 vs 0.746). The 2 extra epochs do not help: val accuracy is flat from epoch 1 to 5 in all three seeds, so soft labels' "still improving at epoch 3" in D16 did not continue.
+- What the combination does keep is calibration: raw ECE 0.051 ± 0.005 without temperature scaling, against 0.117 for the baseline.
+- **Middle fine-tuning still underfits** (val 0.639, train loss 0.534 after 4 epochs). Lowering the backbone lr hurts at any setting tried; the default single lr of 1e-4 stays.
+- For the D22 target (val hi-agree ≥ 0.75), the best single run is still soft labels alone on seed 1 (0.746). The next check is soft labels alone on seeds 0 and 2 (4 epochs), which is cheap and directly answers the checkpoint question.
+
+**EfficientNet-B2.** Queued on Kaggle for over an hour with both GPU slots free; re-pushed as version 2. Results will be added here.
+
+---
+
 ## D22 · 12 Dec go/no-go target changed: val ≥ 0.70 (all pairs) → val high-agreement ≥ 0.75 (5 Dec 2026)
 
 **Decision (hamza, 5 Dec).** The 12 Dec checkpoint now asks: does the student reach **pair accuracy ≥ 0.75 on validation high-agreement pairs** (vote_frac > 0.7 or < 0.3, the same rule as the test set, D6; 642 of the 1,135 val pairs)? Old target: **val pair accuracy ≥ 0.70 on all 1,135 val pairs** (roadmap 12 Dec milestone, next_steps.md).
