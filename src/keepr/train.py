@@ -121,6 +121,11 @@ def kd_pretrain(model, kd, train_df, cfg, device, amp, out_dir) -> None:
     """Stage 1 (D25): feature distillation only, on every train-split photo, no labels."""
     d, kc = cfg["data"], cfg["train"]["feat_kd"]
     paths = sorted(set(train_df.img_a) | set(train_df.img_b))
+    for pat in kc.get("extra_images") or []:  # unlabelled photos, e.g. the official test split (no labels)
+        import glob as _glob
+        extra = sorted(_glob.glob(os.path.join(d["image_root"], pat), recursive=True))
+        print(f"kd_pretrain: +{len(extra)} unlabelled photos from {pat}", flush=True)
+        paths += extra
     ds = ImageDataset(paths, d["image_root"], d.get("image_size", 224), d.get("norm", "imagenet"),
                       tuple(kc.get("pretrain_scale", (0.35, 1.0))))
     g = torch.Generator().manual_seed(cfg.get("seed", 0))

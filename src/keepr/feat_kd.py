@@ -20,6 +20,9 @@ Config (train.feat_kd), off unless `teachers` is non-empty:
   pretrain_scale: [0.35, 1.0] RandomResizedCrop scale in stage 1
   drop_p: 0.25                teacher dropping probability (ignored with one teacher)
   proj_hidden: 1024
+  extra_images: []            stage-1 only: globs under data.image_root of unlabelled photos, e.g.
+                              "**/test_imgs/*.JPG" (Phototriage's official test split has no labels and
+                              shares no series with our train/val/test)
 """
 from __future__ import annotations
 
