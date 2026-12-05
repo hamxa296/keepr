@@ -1,0 +1,39 @@
+# D25 step 2: EfficientNet-B0 student with feature distillation from a frozen foundation-model teacher.
+# Stage 1: KD only on every train-split photo (no labels); stage 2: the D5 pair recipe + lambda * KD.
+# Identical to baseline_effb0.yaml apart from train.feat_kd.
+run_name: YYYYMMDD_effb0fkd_s0
+seed: 0
+output_dir: outputs
+
+data:
+  pairs_csv: data/processed/pairs.csv
+  image_root: data/raw/phototriage-256
+  image_size: 224
+  num_workers: 2
+  limit: null
+
+model:
+  backbone: efficientnet_b0
+  pretrained: true
+
+train:
+  epochs: 4
+  batch_size: 32
+  optimizer: adamw
+  lr: 1.0e-4
+  weight_decay: 1.0e-2
+  amp: true
+  soft_labels: false
+  feat_kd:
+    teachers: [clip_l14]     # keys of keepr.probe.BACKBONES; two or more = multi-teacher (UNIC-style)
+    lambda: 1.0
+    pretrain_epochs: 15
+    pretrain_lr: 5.0e-4
+    pretrain_batch: 64
+    pretrain_scale: [0.35, 1.0]
+    drop_p: 0.25
+    proj_hidden: 1024
+
+eval:
+  test_agreement_threshold: 0.7
+  ece_bins: 15

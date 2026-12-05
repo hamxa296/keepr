@@ -23,7 +23,7 @@ import torch.nn.functional as F
 import yaml
 from torch.utils.data import DataLoader
 
-from keepr.data import PairDataset, load_pairs
+from keepr.data import ImageDataset, PairDataset, load_pairs, norm_stats
 from keepr.models import build_model
 
 
@@ -54,7 +54,7 @@ def seed_everything(seed: int) -> None:
 def make_loader(df, cfg, train: bool, device: torch.device) -> DataLoader:
     d = cfg["data"]
     ds = PairDataset(df, d["image_root"], d.get("image_size", 224), train=train,
-                     pair_aug=d.get("pair_aug", "independent"))
+                     pair_aug=d.get("pair_aug", "independent"), norm=d.get("norm", "imagenet"))
     g = torch.Generator().manual_seed(cfg.get("seed", 0))
     return DataLoader(ds, batch_size=cfg["train"]["batch_size"], shuffle=train, generator=g,
                       num_workers=d.get("num_workers", 2), pin_memory=device.type == "cuda",
@@ -112,6 +112,46 @@ def load_distill_targets(train_df, dcfg: dict) -> tuple[torch.Tensor, torch.Tens
     return torch.from_numpy(p), torch.from_numpy(w)
 
 
+def kd_state(kd) -> dict:
+    """Projector + standardiser weights only; the frozen teachers are rebuilt from their names."""
+    return {k: v for k, v in kd.state_dict().items() if not k.startswith("teachers.")}
+
+
+def kd_pretrain(model, kd, train_df, cfg, device, amp, out_dir) -> None:
+    """Stage 1 (D25): feature distillation only, on every train-split photo, no labels."""
+    d, kc = cfg["data"], cfg["train"]["feat_kd"]
+    paths = sorted(set(train_df.img_a) | set(train_df.img_b))
+    ds = ImageDataset(paths, d["image_root"], d.get("image_size", 224), d.get("norm", "imagenet"),
+                      tuple(kc.get("pretrain_scale", (0.35, 1.0))))
+    g = torch.Generator().manual_seed(cfg.get("seed", 0))
+    dl = DataLoader(ds, batch_size=int(kc.get("pretrain_batch", 64)), shuffle=True, generator=g, drop_last=True,
+                    num_workers=d.get("num_workers", 2), pin_memory=device.type == "cuda",
+                    persistent_workers=d.get("num_workers", 2) > 0)
+    ep = int(kc["pretrain_epochs"])
+    params = [p for p in model.scorer.backbone.parameters() if p.requires_grad] + kd.trainable()
+    lr = float(kc.get("pretrain_lr", 5e-4))
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=float(cfg["train"].get("weight_decay", 1e-2)))
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=ep * len(dl), pct_start=0.05)
+    scaler = torch.amp.GradScaler(device.type, enabled=amp)
+    print(f"kd_pretrain: {len(paths)} photos, {ep} epochs, lr {lr}, batch {dl.batch_size}", flush=True)
+    model.train(); kd.train()
+    for e in range(ep):
+        t0, tot, per_tot, n = time.time(), 0.0, None, 0
+        for x, _ in dl:
+            x = x.to(device, non_blocking=True)
+            with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
+                f = model.scorer.backbone(x)
+            loss, per = kd.loss(x, f)
+            opt.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward()
+            scaler.step(opt); scaler.update(); sched.step()
+            tot += loss.item() * len(x); n += len(x)
+            per_tot = [a + b * len(x) for a, b in zip(per_tot or [0.0] * len(per), per)]
+        print(f"kd_pretrain epoch {e} loss {tot / n:.4f} per-teacher "
+              f"{[round(v / n, 4) for v in per_tot]} {time.time() - t0:.0f}s", flush=True)
+    torch.save({"model": model.state_dict(), "kd": kd_state(kd)}, os.path.join(out_dir, "kd_pretrain.pt"))
+
+
 @torch.no_grad()
 def predict(model, loader, device, amp: bool) -> tuple[np.ndarray, np.ndarray]:
     model.eval()
@@ -161,7 +201,23 @@ def main(argv=None):
     val_dl = make_loader(val_df, cfg, False, device)
 
     model = build_model(cfg).to(device)
+    kc = t.get("feat_kd") or {}
+    kd = None
+    if kc.get("teachers"):
+        from keepr.feat_kd import FeatKD
+        kd = FeatKD(kc, model.scorer.num_features, *norm_stats(d.get("norm", "imagenet"))).to(device)
+        pre_path = os.path.join(out_dir, "kd_pretrain.pt")
+        if int(kc.get("pretrain_epochs", 0) or 0) > 0 and not os.path.exists(os.path.join(out_dir, "last.pt")):
+            if os.path.exists(pre_path):
+                ck = torch.load(pre_path, map_location=device, weights_only=False)
+                model.load_state_dict(ck["model"]); kd.load_state_dict(ck["kd"], strict=False)
+                print(f"loaded {pre_path}", flush=True)
+            else:
+                kd_pretrain(model, kd, train_df, cfg, device, amp, out_dir)
     groups, max_lrs = param_groups(model, t)
+    if kd is not None:
+        groups.append({"params": kd.trainable(), "lr": float(t["lr"])})
+        max_lrs.append(float(t["lr"]))
     opt = torch.optim.AdamW(groups, weight_decay=float(t.get("weight_decay", 1e-2)))
     steps = t["epochs"] * max(len(train_dl), 1)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=max_lrs, total_steps=steps,
@@ -176,6 +232,8 @@ def main(argv=None):
             raise SystemExit(f"{last_path} was trained with a different epochs/batch/data setting; "
                              "use a new run_name or delete it")
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
+        if kd is not None and "kd" in ck:
+            kd.load_state_dict(ck["kd"], strict=False)
         sched.load_state_dict(ck["sched"]); scaler.load_state_dict(ck["scaler"])
         start_epoch, best_acc = ck["epoch"] + 1, ck["best_acc"]
         print(f"resumed from epoch {ck['epoch']} (best val acc {best_acc:.4f})", flush=True)
@@ -187,15 +245,22 @@ def main(argv=None):
     if distill_on:
         p_teach, w_teach = load_distill_targets(train_df, dcfg)
         lam = float(dcfg.get("lambda", 0.5))
+    lam_feat = float(kc.get("lambda", 1.0)) if kd is not None else 0.0
     for epoch in range(start_epoch, t["epochs"]):
         model.train()
-        t0, tot, tot_kd, n = time.time(), 0.0, 0.0, 0
+        if kd is not None:
+            kd.train()
+        t0, tot, tot_kd, tot_fkd, n = time.time(), 0.0, 0.0, 0.0, 0
         for a, b, y, v, i in train_dl:
             a, b = a.to(device, non_blocking=True), b.to(device, non_blocking=True)
             y, v = y.to(device), v.to(device)
             with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
-                logit = model(a, b)
+                logit, feats = model(a, b, return_feats=True)
             loss = pair_loss(logit, y, v, soft)
+            if lam_feat > 0:  # feature distillation on both photos of every pair (D25)
+                fkd, _ = kd.loss(torch.cat([a, b]), feats)
+                loss = loss + lam_feat * fkd
+                tot_fkd += fkd.item() * len(y)
             if distill_on:  # L = L_human + lambda * L_distill (roadmap, Method)
                 kd = distill_loss(logit, p_teach[i].to(device), w_teach[i].to(device))
                 loss = loss + lam * kd
@@ -209,12 +274,16 @@ def main(argv=None):
 
         logits, idx = predict(model, val_dl, device, amp)
         val_acc = write_preds(val_df, logits, idx, os.path.join(out_dir, "preds", f"{run}_val.csv"))
+        vf = val_df.iloc[idx]["vote_frac"].to_numpy()
+        hi = (vf > 0.7) | (vf < 0.3)
+        val_hi = float(((logits > 0) == val_df.iloc[idx]["label"].to_numpy().astype(bool))[hi].mean()) if hi.any() else float("nan")
         val_loss = F.binary_cross_entropy_with_logits(
             torch.tensor(logits), torch.tensor(val_df.iloc[idx]["label"].values, dtype=torch.float32)).item()
         dt = time.time() - t0
         kd_msg = f" distill_loss {tot_kd / max(n, 1):.4f}" if distill_on else ""
+        kd_msg += f" feat_kd_loss {tot_fkd / max(n, 1):.4f}" if lam_feat > 0 else ""
         print(f"epoch {epoch} train_loss {tot / max(n, 1):.4f}{kd_msg} val_loss {val_loss:.4f} "
-              f"val_acc {val_acc:.4f} {dt:.0f}s", flush=True)
+              f"val_acc {val_acc:.4f} val_hi {val_hi:.4f} {dt:.0f}s", flush=True)
         new_log = not os.path.exists(log_path)
         with open(log_path, "a", newline="") as f:
             w = csv.writer(f)
@@ -226,7 +295,8 @@ def main(argv=None):
             best_acc = val_acc
             torch.save({"model": model.state_dict(), "epoch": epoch, "val_acc": val_acc, "cfg": cfg}, best_path)
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
-                    "scaler": scaler.state_dict(), "epoch": epoch, "best_acc": best_acc, "steps": steps}, last_path)
+                    "scaler": scaler.state_dict(), "epoch": epoch, "best_acc": best_acc, "steps": steps,
+                    **({"kd": kd_state(kd)} if kd is not None else {})}, last_path)
 
     # Final predictions from the best checkpoint: val (for calibration) and test (report only).
     model.load_state_dict(torch.load(best_path, map_location=device, weights_only=False)["model"])
