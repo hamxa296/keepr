@@ -13,7 +13,6 @@ case "$1" in
   fkd_l14_s1)  $FKD ${D}_effb0fkd_l14_s1 1 ;;
   fkd_b16_small_s1)
     $FKD ${D}_effb0fkd_b16_s1 1 "train.feat_kd.teachers=[clip_b16]"
-    $R ${D}_tinyclip8m_s1 1 $TINY
-    $R ${D}_mobileclip2s0_s1 1 $MC2 ;;
+    $R ${D}_tinyclip8m_s1 1 $TINY ;;   # MobileCLIP2-S0 (11.4M, over budget) dropped: GPU quota (5 Dec)
   *) echo "unknown job set $1"; exit 2 ;;
 esac
