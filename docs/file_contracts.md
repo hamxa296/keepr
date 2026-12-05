@@ -55,6 +55,9 @@ set a threshold.
 | `sharp` | int | 1/0 |
 | `occluded` | int | 1/0 |
 | `labeller` | str | initials |
+| `not_face` | int | 1 if the crop is not a real face (detector error); such rows are dropped before scoring |
+
+Made with the one-file labelling page from `python -m keepr.face_check` (see `docs/face_check_howto.md`); scored with `python -m keepr.face_check score`. `gaze_camera`, `smile` etc. may be empty when the labeller pressed "can't tell".
 
 ## `preds/<run>.csv` (made by A, used by B)
 

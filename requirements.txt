@@ -10,3 +10,4 @@ pyyaml
 tqdm
 onnx
 onnxruntime
+pillow
