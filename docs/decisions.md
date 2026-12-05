@@ -1,4 +1,4 @@
-﻿# Decision log
+# Decision log
 
 Critical decisions for Keepr, newest first. Each entry says what we chose, what else we could have done, why we chose this, and what it gives the project. Add an entry whenever a choice changes the plan, the compute setup, or how results are produced.
 
