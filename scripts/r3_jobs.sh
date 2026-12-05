@@ -28,5 +28,14 @@ case "$1" in
     $FKD ${D}_effb0fkd_sig_s1 1 eval.tta=true "train.feat_kd.teachers=[siglip2_so400m]"
     $R ${D}_mobileclip2s0_s1 1 $MC2 eval.tta=true
     $R ${D}_tinyclip8m_s1 1 $TINY eval.tta=true ;;
+  # round 3b candidates (pick after r3a v4): 3-seed confirmation and MobileCLIP2-S0 + two-teacher KD
+  fkd2_s0)     $FKD ${D}_effb0fkd_l14sig_s0 0 eval.tta=true "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
+  fkd2_s2)     $FKD ${D}_effb0fkd_l14sig_s2 2 eval.tta=true "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
+  mc2_s0s2)
+    $R ${D}_mobileclip2s0_s0 0 $MC2 eval.tta=true
+    $R ${D}_mobileclip2s0_s2 2 $MC2 eval.tta=true ;;
+  mc2kd2_s1)   $FKD ${D}_mc2fkd_l14sig_s1 1 $MC2 eval.tta=true train.feat_kd.pretrain_lr=1.0e-4 "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
+  mc2kd2_s0)   $FKD ${D}_mc2fkd_l14sig_s0 0 $MC2 eval.tta=true train.feat_kd.pretrain_lr=1.0e-4 "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
+  mc2kd2_s2)   $FKD ${D}_mc2fkd_l14sig_s2 2 $MC2 eval.tta=true train.feat_kd.pretrain_lr=1.0e-4 "train.feat_kd.teachers=[clip_l14,siglip2_so400m]" ;;
   *) echo "unknown job set $1"; exit 2 ;;
 esac
