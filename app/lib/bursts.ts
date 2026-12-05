@@ -6,9 +6,9 @@
 // Groups come from average-linkage clustering, stopped when the closest pair of groups is below the
 // threshold the user sets with the slider.
 
-export const MODEL_WEIGHT = 0.5;
-/** Slider range: low = "same event", high = "near-identical burst". Default from the D18 check. */
-export const THRESHOLD = { min: 0.3, max: 0.8, step: 0.05, initial: 0.5 };
+export const MODEL_WEIGHT = 0.75; // D19: best on real Phototriage val series (was 0.5 in D18)
+/** Slider range: low = "same event", high = "near-identical burst". Default from the D19 check on Phototriage val series. */
+export const THRESHOLD = { min: 0.3, max: 0.8, step: 0.05, initial: 0.45 };
 /** Below this calibrated P(best beats runner-up), say "Not sure" instead of "Best". Provisional:
  * to be replaced by the abstention threshold chosen on val. */
 export const NOT_SURE_BELOW = 0.6;
