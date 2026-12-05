@@ -1,5 +1,5 @@
 # Synthetic demo bursts for the app (D18): 4 scikit-image sample photos x 5 shots (clean, motion blur,
-# dark, defocus, bright+noisy) plus the real motorcycle stereo pair. Writes to /tmp/demo by default.
+# dark, defocus, low contrast (hazy)) plus the real motorcycle stereo pair. Writes to /tmp/demo by default.
 # Usage: pip install scikit-image; python scripts/make_demo_bursts.py [out_dir]
 import os, numpy as np, skimage
 from PIL import Image, ImageFilter, ImageEnhance
@@ -21,7 +21,8 @@ for name,f in scenes.items():
            motion(crop(im,0.02,0.01,0.92),15),
            ImageEnhance.Brightness(crop(im,-0.02,0.0,0.9)).enhance(0.55),
            crop(im,0.01,-0.01,0.9).filter(ImageFilter.GaussianBlur(3)),
-           noise(ImageEnhance.Brightness(crop(im,0.03,0.02,0.88)).enhance(1.7),28)]
+           ImageEnhance.Contrast(crop(im,0.03,0.02,0.88)).enhance(0.5)]
+    if name=='cat': shots.append(crop(im,-0.03,0.01,0.9))  # a near-identical twin of shot 1: a real toss-up
     for i,s in enumerate(shots): s.save(f'{out}/{name}_{i+1}.jpg',quality=92)
 for f in ['motorcycle_left.png','motorcycle_right.png']:
     Image.open(os.path.join(d,f)).convert('RGB').save(f"{out}/{f.replace('.png','').replace('_','-')}.jpg",quality=92)

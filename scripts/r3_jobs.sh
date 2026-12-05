@@ -9,6 +9,14 @@ TINY="model.backbone=hfclip:wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M data.norm=cl
 MC2="model.backbone=openclip:MobileCLIP2-S0:dfndr2b data.norm=unit train.lr=5.0e-5"
 D=20261205
 case "$1" in
+  # D27: re-evaluate committed baseline checkpoints (no training): Qurat's 4-epoch seed 0 as is, then all
+  # three 4-epoch baseline seeds with flip TTA so the baseline is compared like for like with the D25 student
+  base_eval)
+    B=results/baseline_effb0
+    $R 20261204_effb0_s0e4 0 --predict-from $B/20261204_effb0_s0e4/best.pt
+    $R 20261204_effb0_s0e4_tta 0 eval.tta=true --predict-from $B/20261204_effb0_s0e4/best.pt
+    $R 20261129_effb0_s1_tta 1 eval.tta=true --predict-from $B/20261129_effb0_s1/best.pt
+    $R 20261129_effb0_s2_tta 2 eval.tta=true --predict-from $B/20261129_effb0_s2/best.pt ;;
   # round 3a, seed 1: CLIP-L/14 teacher; CLIP-B/16 teacher, then the small CLIP students fine-tuned directly
   fkd_l14_s1)  $FKD ${D}_effb0fkd_l14_s1 1 ;;
   fkd_b16_small_s1)

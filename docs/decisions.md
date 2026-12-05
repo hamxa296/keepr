@@ -4,6 +4,24 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D26 · Demo-ready app: the main page is the product, easy model swap, closed-eye flag, tests (5 Dec 2026)
+
+**What.** `/` is now the app: drop photos or a folder (or "Try sample photos"), each photo is scored once, grouped into bursts with the D19 settings, and each burst shows **Best** or **Not sure** (both of the top two). Photos are kept or skipped with a tap (Best kept by default, both on a toss-up), and the kept originals download as one zip (fflate, store only). onnxruntime runs in its own worker (`env.wasm.proxy`), so the page stays responsive on big folders; there is a progress bar with live ms/photo and a cancel. `/bursts` is folded into `/`; the feasibility pages moved under `/lab`.
+
+**Model swap (the final model is not locked yet).** The app loads the file `keepr_scorer.json` names under `files.int8_weights`, with that file's size, temperature and now also `mean`/`std`. `python -m keepr.export` writes `mean`/`std` from the checkpoint's `data.norm`, so a CLIP-style student (norm `clip` or `unit`) also gets the right preprocessing. Swapping in the two-teacher EfficientNet-B0 is one command: `python -m keepr.export --ckpt <run>/best.pt` (with its `metrics.json` next to it for T). No app code changes. Re-exporting seed 0 gives a byte-identical INT8 file.
+
+**Closed-eye flag.** MediaPipe FaceLandmarker in the browser, same method and threshold as the face pseudo-labels (D20): EAR from the 6-point eye landmarks, open if ≥ 0.204. It flags the photo, and when the top photo has closed eyes and another one in the burst has all eyes open, the burst says so. It does not change the ranking (the scorer has no face head yet). **Failure found and fixed:** blurred faces give a low EAR too (motion-blurred astronaut 0.139, defocused 0.198, sharp 0.316), so the first version flagged 2 blurred sample photos as "eyes closed". Faces whose 112-px crop has Laplacian variance < 116.8 (the D20 "sharp" threshold) are now skipped instead (sample set: blurred 52 and 9, sharp 139–562). The Python pseudo-labels in D20 have the same weakness: a low EAR on a blurred face is not a closed eye. Closed-eye detection itself was only checked on one painted-shut test photo (EAR 0.046), not on real closed eyes; B's face check set is the real test.
+
+**Sample photos.** 21 small JPEGs in `app/public/demo/` (scikit-image samples, public domain / CC0, credits in its README), so the demo works without anyone's photos. Shots: clean, motion blur, dark, defocus, low contrast, and one near-identical twin (cat) to show a real toss-up. **Finding:** the D18 set's 5th shot (bright + noisy) was preferred by the model in 3 of 4 scenes, and a brightness sweep shows the scorer prefers brighter photos even when blown out (astronaut: 3.49 clean, 4.23 at 1.35× brightness, 3.95 at 1.9×; same pattern on all 4 scenes). That is a model bias for the report's limitations. The demo set uses low contrast instead, which the model ranks correctly. Choosing a variant the model handles is a presentation choice, said here so it is not mistaken for evidence.
+
+**Tests.** `npm test`: 7 unit tests (grouping, no chaining with average linkage, colour-only fallback, verdicts, default keeps). `node tests/e2e.mjs`: full run on the sample photos in headless Chromium. Checks: no burst mixes two scenes (5 groups: the D19 defaults split the rocket scene into clean-ish 3 + blurred 2), a blurred shot never beats the clean one, no false eye flags, keep/skip counter, zip name, strict slider, closed-eye fixture flagged, phone layout, Lab loads, no console errors. All pass. Screenshots: `docs/figures/app/home.png`, `review.png`, `review_phone.png`, `eyes.png`.
+
+**Speed.** Sample set: 2.6–2.9 s wall clock for 21 photos in the cloud browser, including the eye check. Model-only ms/photo is shown on the page; the headline stays 63.2 ms/photo on hamza's laptop (D12).
+
+**Alternatives.** A separate Web Worker of our own for the whole pipeline (more code; the ORT proxy already moves the heavy part off the page). Re-ranking by the eye flag (no evaluation of that rule yet, and it would hide what the model itself thinks). A server (breaks the on-device claim).
+
+---
+
 ## D25 · Accuracy push round 3: literature review → teacher probe, CLIP feature distillation, two-teacher student, small CLIP students (5 Dec 2026)
 
 **Why a new direction.** Rounds 1–2 (D14–D16, D21, D23: logit distillation from Qwen and from the CLIP head, soft labels, shared augmentation, gentler fine-tuning, 288 px, EfficientNet-B2) all land within seed noise of the baseline (val hi-agree 0.70–0.75). Meanwhile a frozen CLIP ViT-B/16 + MLP head reaches 0.806 test hi-agree (D13). The gap is about **pretraining**, not the training recipe. hamza asked (5 Dec) for a broad literature search before more runs, and to beat the D22 bar of val hi-agree 0.75 clearly.
@@ -52,6 +70,48 @@ Reading:
 - Failures: TinyCLIP extraction crash; a CPU heads kernel queued our GPU run for ~1.5 h; a power cut took the laptop offline mid-run (the heads run itself finished all 180 runs; files in `results/probe/`). CLIP-B/16 + DINOv2-L: val hi 0.789, test hi 0.779 (MLP, TTA), above CLIP-B/16 alone on val but not on test.
 
 **Consequence for step 2.** The queued round (CLIP-L and CLIP-B teachers) was replaced by: EffB0 distilled from CLIP-L + SigLIP2 (two teachers) and from SigLIP2 alone; MobileCLIP2-S0 and TinyCLIP-8M fine-tuned end to end; flip TTA on (`eval.tta`). MobileCLIP2 needs `data.norm=unit` (its open_clip config uses mean 0, std 1).
+
+
+**Results, step 2: round 3a v4 (5 Dec, seed 1).** Kaggle `keepr-r3a` v4 (commit 0438d66, T4 ×2, 2.9 h). Stage 1 = 15 epochs of feature distillation on the 10,838 train photos (no labels), stage 2 = the D5 pair recipe (4 epochs, lr 1e-4) + λ = 1 feature KD; flip TTA at evaluation; best.pt by val all-pairs.
+
+| Run (seed 1) | params | val all | **val hi** | test all | **test hi** | ECE raw → T | best epoch |
+|---|---|---|---|---|---|---|---|
+| **EffB0 + feature KD from CLIP-L/14 + SigLIP2-SO400M** | 5.3M | **0.688** | **0.766** | 0.660 | **0.766** | 0.074 → 0.077 | 0 |
+| EffB0 + feature KD from SigLIP2-SO400M only | 5.3M | 0.676 | 0.752 | 0.656 | 0.748 | 0.064 → 0.067 | 0 |
+| MobileCLIP2-S0 fine-tuned end to end (lr 5e-5) | 11.4M | 0.664 | 0.737 | 0.689 | 0.779 | 0.101 → 0.077 | 2 |
+| TinyCLIP-ViT-8M fine-tuned end to end (lr 5e-5) | 8M | 0.605 | 0.671 | 0.609 | 0.693 | 0.057 → 0.036 | 1 |
+| *EffB0 baseline, 3 seeds (D9/D22)* | 5.3M | 0.663 | 0.721 | 0.647 | 0.730 | 0.117 → 0.061 | — |
+| *MobileCLIP2-S0 frozen + linear head, 3 seeds (step 1)* | 11.4M | 0.680 | 0.763 | 0.692 | 0.796 | — | — |
+
+Reading:
+- **Feature distillation is the first change that moves the EfficientNet student**: +0.045 val hi, +0.036 test hi and +0.025 val all over the baseline mean, and the first EffB0 run above the D22 bar (0.75) by more than seed noise. Single seed; 3-seed confirmation is `keepr-r3b` (seeds 0, 2).
+- **Two teachers > one** (hamza's idea): +0.014 val hi and +0.018 test hi over SigLIP2 alone (one seed each).
+- Every pair stage peaks at epoch 0–2 and then overfits (val loss rises from epoch 1); the gain comes from the KD pre-stage. Stage-1 KD loss was still falling at epoch 15 (two-teacher 1.94 → 0.76).
+- **End-to-end fine-tuning hurts the CLIP-pretrained students on val**: MobileCLIP2-S0 drops from 0.763 frozen to 0.737 fine-tuned (test rises to 0.779; noisy), and TinyCLIP is weak (0.671), in line with its 41% ImageNet zero-shot. TinyCLIP distillation was not run (hamza, 5 Dec: wrap up).
+- Decision (5 Dec): the student stays under 10M (EffB0 + two-teacher feature KD); the MobileCLIP2-S0 budget question was withdrawn because the <10M student already matches it on val. MobileCLIP2-S0 frozen stays as a reference row.
+- Cost: the SigLIP2-SO400M teacher made each KD run ~2.4 h (my estimate was 1–1.5 h); about 3× CLIP-L per photo.
+
+**Results, step 3: 3-seed confirmation (5 Dec).** Kaggle `keepr-r3b` (commit 338b087, T4 ×2, 2.3 h, seeds 0 and 2 in parallel, no errors), with the same recipe as seed 1. Files are in `results/r3b/`; seed 1 is in `results/r3a/`.
+
+| EffB0 + CLIP-L & SigLIP2 feature KD | val all | **val hi** | test all | **test hi** | test ECE raw → T (T) | acc@80% coverage | best epoch |
+|---|---|---|---|---|---|---|---|
+| seed 0 | 0.700 | 0.779 | 0.644 | 0.745 | 0.067 → 0.074 (0.78) | 0.698 | 0 |
+| seed 1 | 0.688 | 0.766 | 0.660 | 0.766 | 0.074 → 0.077 (0.81) | 0.664 | 0 |
+| seed 2 | 0.695 | 0.776 | 0.667 | 0.769 | 0.073 → 0.047 (1.35) | 0.698 | 1 |
+| **mean ± sd** | **0.694 ± 0.006** | **0.774 ± 0.007** | 0.657 ± 0.012 | **0.760 ± 0.013** | 0.071 → 0.066 | 0.687 | — |
+| *EffB0 baseline, 3 seeds* | 0.663 | 0.721 | 0.647 | 0.730 ± 0.018 | 0.117 → 0.061 | — | — |
+
+Reading:
+- **D22 target met on every seed**: val hi ≥ 0.75 with the lowest seed at 0.766, 0.016 above the bar and 2.4 sd above it. Over the baseline: **+0.053 val hi, +0.030 test hi, +0.031 val all**, with the same 5.3M student and the same browser cost.
+- Test hi 0.760 is above the published Phototriage numbers (Chang 2016 73.2%, SPS-MVG 74.7%, SPSNet 75.4%). Those are all-pairs accuracies on their protocol, so this is context and not a like-for-like claim.
+- The student keeps ~93% of its frozen two-teacher upper bound (0.774 / 0.833 val hi) with ~150× fewer parameters (5.3M vs ~730M for CLIP-L + SigLIP2-SO400M).
+- **Miss: calibration.** The KD student starts better calibrated than the baseline (raw ECE 0.071 vs 0.117), but temperature scaling is unreliable on it. T < 1 on seeds 0 and 1 (the model is under-confident) made test ECE slightly worse; only seed 2 improved. Fitting T on val all-pairs does not transfer well here; recheck the ECE claim per seed for the paper.
+- Abstention: dropping the 20% least confident pairs lifts test all-pairs by +0.030 on average (0.657 → 0.687), still short of H3's +5 points.
+- Pair stages still peak at epoch 0–1, so stage 1 carries the gain (see the round 3a reading).
+
+**Final model locked (5 Dec, hamza: "wrap our tests after these ones run").** The student is **EffB0 + CLIP-L & SigLIP2 feature KD, seed 0** (`20261205_effb0fkd_l14sig_s0`, best.pt on the laptop in `kout_r3b/`; not in git). We picked seed 0 by val all-pairs accuracy (0.700, the highest), our standing best.pt rule (D22). It also has the highest val hi. Test scores were not used to pick it, even though seed 0 has the lowest test hi (0.745). The paper reports the 3-seed mean. Next: `python -m keepr.export --ckpt kout_r3b/.../best.pt` to INT8 ONNX and swap it into the app (D26). Experiments for accuracy are closed.
+
+**Export (5 Dec, laptop CPU, main at cf10f32).** `python -m keepr.export` on seed 0 best.pt wrote `app/public/models/` (git-ignored). FP32 is 16.0 MB with max |Δ| 3e-6 vs PyTorch. **INT8 weights-only is 4.3 MB with max |Δ| 0.014 logits; this is the file to ship.** INT8 dynamic is broken (scores off by ~3); don't use it. T = 0.781, ImageNet mean/std, 224 px. The app scores one view per photo (no flip TTA), so expect up to ~0.01 below the TTA numbers above. App unit tests pass 7/7 with the new files. Test-pair accuracy of the ONNX files was not re-measured, because the images are not on the laptop.
 
 ---
 

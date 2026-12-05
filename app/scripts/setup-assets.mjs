@@ -18,18 +18,22 @@ copyDir(join(root, "node_modules/onnxruntime-web/dist"), join(pub, "ort"), (src)
 );
 copyDir(join(root, "node_modules/@mediapipe/tasks-vision/wasm"), join(pub, "mediapipe"));
 
-const FACE_MODEL =
-  "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
-const faceOut = join(pub, "models", "blaze_face_short_range.tflite");
-if (!existsSync(faceOut)) {
+const MODELS = [
+  // face detector for /faces, face landmarker for the closed-eye check on the main page
+  "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+  "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+];
+for (const url of MODELS) {
+  const out = join(pub, "models", url.split("/").pop());
+  if (existsSync(out)) continue;
   try {
-    const res = await fetch(FACE_MODEL);
+    const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    mkdirSync(dirname(faceOut), { recursive: true });
-    writeFileSync(faceOut, Buffer.from(await res.arrayBuffer()));
-    console.log("downloaded", faceOut);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, Buffer.from(await res.arrayBuffer()));
+    console.log("downloaded", out);
   } catch (e) {
-    console.warn(`Could not download the face model (${e.message}); /faces will fetch it from Google at runtime.`);
+    console.warn(`Could not download ${url} (${e.message}); the app will fetch it from Google at runtime.`);
   }
 }
 console.log("assets ready in public/ort, public/mediapipe, public/models");
