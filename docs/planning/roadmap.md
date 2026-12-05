@@ -221,7 +221,7 @@ Keepr roadmap · course deadline, then paper
 
 - [ ] **6 Dec:** VLM position-bias rate measured on 500 pairs. If more than 30% of verdicts don't change when the images are swapped, use only order-consistent pairs.
 
-- [ ] **12 Dec:** student at 0.70+ pair accuracy on validation. If not, switch backbone before starting calibration.
+- [ ] **12 Dec:** student at 0.75+ pair accuracy on validation **high-agreement** pairs (changed 5 Dec 2026 from 0.70+ on all val pairs, see decisions.md D22). If not, switch backbone before starting calibration.
 
 - [ ] **15 Dec:** shifted phone-photo set evaluated once; all AI341 plots done.
 

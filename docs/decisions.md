@@ -4,6 +4,28 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D22 · 12 Dec go/no-go target changed: val ≥ 0.70 (all pairs) → val high-agreement ≥ 0.75 (5 Dec 2026)
+
+**Decision (hamza, 5 Dec).** The 12 Dec checkpoint now asks: does the student reach **pair accuracy ≥ 0.75 on validation high-agreement pairs** (vote_frac > 0.7 or < 0.3, the same rule as the test set, D6; 642 of the 1,135 val pairs)? Old target: **val pair accuracy ≥ 0.70 on all 1,135 val pairs** (roadmap 12 Dec milestone, next_steps.md).
+
+**Why it changed.**
+- Nothing we trained gets near 0.70 on all val pairs, including the CLIP ViT-B/16 head (86M params): 0.670 (D13). Baseline 0.663 ± 0.009; all distillation and ablation runs 0.65–0.67 (D14, D16, D21).
+- About 43% of val pairs have near-split votes (between 0.3 and 0.7). Raters themselves disagree on these, so a model that ranks the clear pairs well can still score low on all pairs. The "all pairs" ceiling is set by rater noise, not by the model.
+- High-agreement accuracy is the metric our test numbers, H1 and Chang 2016 use. Judging val the same way keeps the checkpoint consistent with what we report.
+- 0.75 is a real but reachable bar: baseline val hi-agree is 0.70–0.74 per seed, and soft labels give 0.746 on seed 1 (D16).
+
+**What it could affect (check here first if something looks off later).**
+- **Model selection.** `best.pt` is still chosen by val accuracy on **all** pairs (`train.py`). The checkpoint metric is now different from the selection metric. If a run passes on one and fails on the other, this is why. Not changed in code yet.
+- **Sample size.** The checkpoint now rests on 642 pairs instead of 1,135, so its standard error is about ±0.017 instead of ±0.014. Differences under about 0.03 between runs are noise.
+- **Scorecard and memo.** The feasibility gate "val ≥ 0.68 (all pairs)" for 4 Dec is **unchanged**: it was a separate, already-reported check. Only the 12 Dec target changed. Updated: README, `docs/memo_feasibility.md`, `docs/planning/next_steps.md`, `docs/planning/execution_plan_5dec.md`, `docs/planning/roadmap.md` (12 Dec milestone).
+- **H1 is not affected.** H1 is about test high-agreement accuracy relative to CLIP, not about this checkpoint.
+- **Comparability.** Older notes that say "val 0.66 < 0.70" refer to the old target. Val all-pairs is still reported for every run (results_sheet `val_pair_acc`), so nothing is lost.
+- **Risk of goalpost-moving.** The paper must state the original target, the change, and this reason. Report both metrics.
+
+**How to revert.** Set the 12 Dec target back to "val ≥ 0.70 on all pairs" in the five files above (search for D22), and treat every run's `val_pair_acc` column as the gate. No code or result changes are needed, because val all-pairs is still computed for every run.
+
+**Alternatives considered.** Keep 0.70 on all pairs (likely NO-GO for reasons outside the model's control). Gate on student ≥ 0.95 × CLIP on val (already passes at 0.99, so it would be a formality).
+
 ## D21 · CLIP-head teacher (step 9): a cleaner teacher than Qwen, but distillation still gives no accuracy gain (5 Dec 2026)
 
 **What.** `python -m keepr.clip_teacher` turns the frozen CLIP ViT-B/16 + MLP head (D13, 0.806 test hi-agree) into a teacher for the EffB0 student. The train series are split into 5 folds; each fold's train pairs are scored by heads trained on the other 4 folds (3 seeds, logits averaged, best epoch on val), so the teacher never labels a pair it was fitted on. A feature head has no presentation order, so `p_ab = p_ba`; the temperature (1.58) is fit on the out-of-fold logits against vote_frac and baked into the CSV, and distillation runs with `temperature=1.0`. Everything else matches the Qwen runs (D15): `weighting=none`, λ = 0.5, 4 epochs. Teacher built on Kaggle CPU in 152 s inside the GPU kernel `keepr-kd-clip-s01` (commit c87accb), seeds 0 and 1 trained in parallel on T4 ×2. Files: `results/distill/clip_teacher/` (teacher CSV + report) and `results/distill/<run>/` (config, log, preds, metrics, plots; also the Qwen seeds 1-2 from `keepr-distill-s12`).

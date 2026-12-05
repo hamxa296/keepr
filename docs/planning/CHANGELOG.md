@@ -4,6 +4,9 @@ Versions follow `MAJOR.MINOR` (see [README](README.md)). Newest first.
 
 ## Roadmap & Paper Plan
 
+### 1.4 — 5 Dec 2026
+- **12 Dec checkpoint target changed** (decisions.md D22, hamza): student val **high-agreement** pair accuracy ≥ 0.75, replacing val ≥ 0.70 on all pairs. Reason: even the CLIP ViT-B/16 head reaches only 0.670 on all val pairs; near-split votes cap that metric. H1 unchanged.
+
 ### 1.3 — 28 Nov 2026
 - **Kaggle-only compute:** no lab GPU confirmed; the A2000 is optional. Compute line and VLM risk row updated; new risk row for running out of Kaggle quota.
 

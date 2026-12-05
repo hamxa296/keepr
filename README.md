@@ -66,7 +66,7 @@ pip install -e .
 
 ## Feasibility decision (Fri 4 Dec 2026)
 
-**Proposed: GO on the Phototriage plan** (to be confirmed by the team). Three of the four gating rows pass; student accuracy is in the grey zone, so the simpler-culler fallback stays open until the 12 Dec checkpoint (student val ≥ 0.70). Details: [memo](docs/memo_feasibility.md), [scorecard](docs/planning/feasibility_checklist.md#scorecard).
+**Proposed: GO on the Phototriage plan** (to be confirmed by the team). Three of the four gating rows pass; student accuracy is in the grey zone, so the simpler-culler fallback stays open until the 12 Dec checkpoint (student val high-agreement ≥ 0.75; changed from val ≥ 0.70 on all pairs, see D22). Details: [memo](docs/memo_feasibility.md), [scorecard](docs/planning/feasibility_checklist.md#scorecard).
 
 | Check | Go if | Number | Pass? |
 |---|---|---|---|

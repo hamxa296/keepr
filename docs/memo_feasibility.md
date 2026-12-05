@@ -6,7 +6,7 @@ _1.2: distillation 3-seed result filled in (D14). 1.1: 3-seed plots, abstain gai
 
 ## Recommendation
 
-**GO on the Phototriage plan, with one named risk.** Three of the four gating checks pass. The fourth, student accuracy, sits in the grey zone between "go" (≥ 0.68) and "switch" (≤ 0.62). We keep the switch-to-simpler-culler fallback open until the 12 Dec checkpoint (student val ≥ 0.70).
+**GO on the Phototriage plan, with one named risk.** Three of the four gating checks pass. The fourth, student accuracy, sits in the grey zone between "go" (≥ 0.68) and "switch" (≤ 0.62). We keep the switch-to-simpler-culler fallback open until the 12 Dec checkpoint (student val high-agreement ≥ 0.75; changed from val ≥ 0.70 on all pairs, see D22).
 
 ## What we built in feasibility week
 
@@ -42,7 +42,7 @@ The roadmap's method distils a large judge into the small student. The Qwen2.5-V
 
 ## Risks and what we do about them
 
-1. **Accuracy is short of target (0.663 vs 0.70 by 12 Dec).** Planned fixes, in order: the same crop and flip for both photos of a pair, soft labels (vote fractions), gentler fine-tuning (val loss rises after epoch 1, so the model overfits), then a larger input size.
+1. **Accuracy is short of target (val high-agreement 0.70–0.75 vs 0.75 by 12 Dec; target changed in D22 because even CLIP only reaches 0.670 on all val pairs).** Planned fixes, in order: the same crop and flip for both photos of a pair, soft labels (vote fractions), gentler fine-tuning (val loss rises after epoch 1, so the model overfits), then a larger input size.
 2. **The VLM teacher is position-biased.** It picks the photo shown second 96% of the time. Averaging both orders removes the bias, but little signal is left, and distillation gives no accuracy gain over 3 seeds (calibration did improve, ECE 0.117 → 0.057). Next we try the CLIP head (0.806) as the teacher instead.
 3. **H1 (≥ 95% of CLIP) is missed on test (0.91).** If the fixes above don't close the gap, we narrow the claim to "within 10% of CLIP at 8× fewer parameters, calibrated, in the browser".
 

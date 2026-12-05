@@ -1,6 +1,6 @@
 # Keepr: next steps checklist (from 4 Dec 2026)
 
-Where we are: baseline EffB0 0.730 ± 0.018 test hi-agree (D9). VLM-teacher distillation seed 0 is logged (D14): 0.679 test hi-agree for both variants, with val unchanged and ECE improved. Seed 1 was attempted but ran **without** the teacher (CSV not found), so it counts as a baseline seed-1 rerun. The go/no-go checkpoint is **12 Dec: student val ≥ 0.70**.
+Where we are: baseline EffB0 0.730 ± 0.018 test hi-agree (D9). VLM-teacher distillation seed 0 is logged (D14): 0.679 test hi-agree for both variants, with val unchanged and ECE improved. Seed 1 was attempted but ran **without** the teacher (CSV not found), so it counts as a baseline seed-1 rerun. The go/no-go checkpoint is **12 Dec: student val high-agreement ≥ 0.75** (changed 5 Dec from val ≥ 0.70 on all pairs, see D22).
 
 Rules for anyone (and any Claude) working from this list:
 - Don't edit the Google Sheet. Owners update it themselves.
@@ -62,7 +62,7 @@ Same command as step 1, with `seed=2` and `_s2` in place of `_s1b` in all four p
 - [ ] Write the decision under "Feasibility decision (Fri 4 Dec 2026)" in `README.md`.
 - [ ] Sheet owners mark these rows Done: VLM probe, both-orders CSV, CPU report, and "B and C each rerun one training job".
 
-## 5. Accuracy work toward val ≥ 0.70 (before 12 Dec)
+## 5. Accuracy work toward the 12 Dec target (val high-agreement ≥ 0.75, D22)
 
 These are in priority order. Each needs a small code change, then a run. Report the change before running.
 

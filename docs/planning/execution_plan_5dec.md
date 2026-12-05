@@ -1,6 +1,6 @@
 # Keepr: execution plan for Sat 5 Dec 2026 (start 07:00 PKT)
 
-Written Fri 4 Dec 2026 night, for the all-day session. Version 1.1 (hamza's answers added). Deadline for the project: 13 Dec. Go/no-go checkpoint: 12 Dec, student val pair accuracy ≥ 0.70.
+Written Fri 4 Dec 2026 night, for the all-day session. Version 1.1 (hamza's answers added). Deadline for the project: 13 Dec. Go/no-go checkpoint: 12 Dec, student val high-agreement pair accuracy ≥ 0.75 (changed 5 Dec from val ≥ 0.70 on all pairs, see D22).
 
 Where we stand (from `results/results_sheet.csv` and D14):
 - Baseline EfficientNet-B0 student: test high-agreement 0.730 ± 0.018, val 0.663 (below the 0.70 target).
