@@ -17,12 +17,15 @@ CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
 
 
 def norm_stats(norm: str = "imagenet") -> tuple[tuple, tuple]:
-    """data.norm: imagenet (timm CNNs, the D5 default) or clip (CLIP-pretrained students, D25)."""
+    """data.norm: imagenet (timm CNNs, the D5 default), clip (OpenAI CLIP / TinyCLIP students) or unit
+    (MobileCLIP2, whose open_clip config uses mean 0, std 1) (D25)."""
     if norm == "clip":
         return CLIP_MEAN, CLIP_STD
     if norm == "imagenet":
         return IMAGENET_MEAN, IMAGENET_STD
-    raise ValueError(f"data.norm must be imagenet or clip, got {norm!r}")
+    if norm == "unit":  # pixels in [0, 1], no mean/std (MobileCLIP / MobileCLIP2 pretrained config)
+        return (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)
+    raise ValueError(f"data.norm must be imagenet, clip or unit, got {norm!r}")
 
 
 def build_transform(size: int, train: bool, norm: str = "imagenet", scale=(0.8, 1.0)) -> T.Compose:
