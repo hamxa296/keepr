@@ -50,6 +50,9 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **Alternatives.** A separate Web Worker of our own for the whole pipeline (more code; the ORT proxy already moves the heavy part off the page). Re-ranking by the eye flag (no evaluation of that rule yet, and it would hide what the model itself thinks). A server (breaks the on-device claim).
 
+
+**Update (5 Dec, evening): redesign after hamza's review.** On hamza's laptop the home page rendered half-styled (buttons misaligned, no drop zone box, Arial). Causes: (1) the dev server kept Tailwind CSS built from the old files, so classes new in the page were missing. `globals.css` now lists `@source` folders explicitly; after a pull, delete `app/.next` once and restart. (2) `next/font/google` needs the network in dev and fell back to Arial; Geist now comes from the `geist` npm package (offline). (3) The "2 Issues" badge: MediaPipe prints INFO/WARNING lines through `console.error`, which the dev overlay counts; those lines are now filtered (real errors still pass). The browser-extension hydration warning (Bitdefender attributes) is outside the app. New look: one dark "darkroom" theme with a safelight-orange accent (same on every OS setting), a logo mark, a two-column hero with a visible drop zone, one button system (primary / secondary / ghost, same height), a fanned-burst preview made from the sample photos, and a 3-step strip. Checked in dev and production builds at 1440 px and 390 px; e2e passes. Screenshots: `docs/figures/app/landing.png`, `landing_phone.png`.
+
 ---
 
 ## D25 · Accuracy push round 3: literature review → teacher probe, CLIP feature distillation, two-teacher student, small CLIP students (5 Dec 2026)
