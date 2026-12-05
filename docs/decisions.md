@@ -27,7 +27,31 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **Rules kept.** Student < 10M params, ONNX-exportable, trainable on a Kaggle T4. best.pt still selected by val all-pairs (D22 note); val hi-agree and test hi-agree reported for every run; any winner confirmed on 3 seeds.
 
-**Results.** Filled in below as runs finish.
+**Results, step 1: teacher probe (5 Dec).** Kaggle `keepr-probe` v2 (commit 751b7f8, T4 ×2, 27 min) cached features of 12,522 photos (as shown + mirrored) for 6 backbones; TinyCLIP crashed (transformers now returns a ModelOutput from `get_image_features`, fixed in 03e98d0) and EffB0/DFN-L/DINOv2-B were dropped to save GPU quota. Heads (linear/MLP × base/TTA/series-context × 3 seeds) ran on hamza's laptop CPU, because a CPU Kaggle kernel blocked the GPU queue (his account starts one session at a time). Mean of 3 seeds; val = 1,135 pairs (642 hi-agree), test = 483 pairs (290 hi-agree).
+
+| Features (frozen) | best head (by val hi) | val all | **val hi** | test all | test hi |
+|---|---|---|---|---|---|
+| CLIP-L/14 + SigLIP2-SO400M (concat) | MLP | 0.739 | **0.833 ± 0.013** | 0.729 | 0.827 ± 0.012 |
+| SigLIP2-SO400M (428M) | MLP, TTA | 0.737 | 0.828 ± 0.013 | 0.723 | 0.821 ± 0.020 |
+| SigLIP2-SO400M + DINOv2-L | linear, TTA | 0.724 | 0.820 | 0.678 | 0.764 |
+| CLIP-L/14 + DINOv2-L | MLP, TTA | 0.720 | 0.819 | 0.680 | 0.777 |
+| SigLIP2-B/16 (93M) | linear, TTA | 0.714 | 0.803 | 0.720 | 0.795 |
+| CLIP-L/14 (304M) | MLP, TTA | 0.706 | 0.790 | 0.697 | 0.792 |
+| **MobileCLIP2-S0 (11.4M)** | linear | 0.680 | **0.763 ± 0.007** | 0.692 | 0.796 |
+| CLIP-B/16 (86M, the D13 reference) | MLP, TTA | 0.677 | 0.760 | 0.709 | 0.789 |
+| DINOv2-L/14 (304M) | linear, TTA | 0.680 | 0.740 | 0.621 | 0.699 |
+| LAION aesthetic v2 (CLIP-L + MLP), zero-shot | — | 0.593 | 0.654 | 0.654 | 0.754 |
+| *Fine-tuned EffB0 baseline (D9/D22)* | — | 0.663 | 0.721 | 0.647 | 0.730 |
+
+Reading:
+- **SigLIP2 is the best teacher**, as the NR-IQA literature predicts; CLIP-L adds a little on top (two-teacher concat 0.833 vs 0.828, within noise but consistent on test). **DINOv2 hurts**: self-supervised features miss what people like in a photo, and adding them lowers test hi-agree by ~0.05.
+- Frozen-feature heads already clear D22's bar (val hi ≥ 0.75) for every CLIP/SigLIP model, and for the first time val on *all* pairs passes 0.70 (0.74).
+- **MobileCLIP2-S0, frozen, 11.4M params: val hi 0.763, test hi 0.796** — above every fine-tuned EfficientNet run (best 0.725) with no training. It is 14% over the <10M budget; decision asked of hamza (5 Dec).
+- Flip TTA: +0.00 to +0.01. Series context (feature − burst mean): no gain, usually worse; dropped.
+- The LAION aesthetic predictor is poor at within-burst ranking (val hi 0.65): generic aesthetics ≠ picking the best near-duplicate, as FGAesQ also reports.
+- Failures: TinyCLIP extraction crash; a CPU heads kernel queued our GPU run for ~1.5 h; a power cut killed the first laptop heads run at 168/180 runs (aggregates above are from those 168; only the CLIP-B/16 + DINOv2 series-context rows are missing).
+
+**Consequence for step 2.** The queued round (CLIP-L and CLIP-B teachers) was replaced by: EffB0 distilled from CLIP-L + SigLIP2 (two teachers) and from SigLIP2 alone; MobileCLIP2-S0 and TinyCLIP-8M fine-tuned end to end; flip TTA on (`eval.tta`). MobileCLIP2 needs `data.norm=unit` (its open_clip config uses mean 0, std 1).
 
 ---
 
