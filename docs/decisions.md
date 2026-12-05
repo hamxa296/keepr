@@ -91,6 +91,26 @@ Reading:
 - Decision (5 Dec): the student stays under 10M (EffB0 + two-teacher feature KD); the MobileCLIP2-S0 budget question was withdrawn because the <10M student already matches it on val. MobileCLIP2-S0 frozen stays as a reference row.
 - Cost: the SigLIP2-SO400M teacher made each KD run ~2.4 h (my estimate was 1–1.5 h); about 3× CLIP-L per photo.
 
+**Results, step 3: 3-seed confirmation (5 Dec).** Kaggle `keepr-r3b` (commit 338b087, T4 ×2, 2.3 h, seeds 0 and 2 in parallel, no errors), with the same recipe as seed 1. Files are in `results/r3b/`; seed 1 is in `results/r3a/`.
+
+| EffB0 + CLIP-L & SigLIP2 feature KD | val all | **val hi** | test all | **test hi** | test ECE raw → T (T) | acc@80% coverage | best epoch |
+|---|---|---|---|---|---|---|---|
+| seed 0 | 0.700 | 0.779 | 0.644 | 0.745 | 0.067 → 0.074 (0.78) | 0.698 | 0 |
+| seed 1 | 0.688 | 0.766 | 0.660 | 0.766 | 0.074 → 0.077 (0.81) | 0.664 | 0 |
+| seed 2 | 0.695 | 0.776 | 0.667 | 0.769 | 0.073 → 0.047 (1.35) | 0.698 | 1 |
+| **mean ± sd** | **0.694 ± 0.006** | **0.774 ± 0.007** | 0.657 ± 0.012 | **0.760 ± 0.013** | 0.071 → 0.066 | 0.687 | — |
+| *EffB0 baseline, 3 seeds* | 0.663 | 0.721 | 0.647 | 0.730 ± 0.018 | 0.117 → 0.061 | — | — |
+
+Reading:
+- **D22 target met on every seed**: val hi ≥ 0.75 with the lowest seed at 0.766, 0.016 above the bar and 2.4 sd above it. Over the baseline: **+0.053 val hi, +0.030 test hi, +0.031 val all**, with the same 5.3M student and the same browser cost.
+- Test hi 0.760 is above the published Phototriage numbers (Chang 2016 73.2%, SPS-MVG 74.7%, SPSNet 75.4%). Those are all-pairs accuracies on their protocol, so this is context and not a like-for-like claim.
+- The student keeps ~93% of its frozen two-teacher upper bound (0.774 / 0.833 val hi) with ~150× fewer parameters (5.3M vs ~730M for CLIP-L + SigLIP2-SO400M).
+- **Miss: calibration.** The KD student starts better calibrated than the baseline (raw ECE 0.071 vs 0.117), but temperature scaling is unreliable on it. T < 1 on seeds 0 and 1 (the model is under-confident) made test ECE slightly worse; only seed 2 improved. Fitting T on val all-pairs does not transfer well here; recheck the ECE claim per seed for the paper.
+- Abstention: dropping the 20% least confident pairs lifts test all-pairs by +0.030 on average (0.657 → 0.687), still short of H3's +5 points.
+- Pair stages still peak at epoch 0–1, so stage 1 carries the gain (see the round 3a reading).
+
+**Final model locked (5 Dec, hamza: "wrap our tests after these ones run").** The student is **EffB0 + CLIP-L & SigLIP2 feature KD, seed 0** (`20261205_effb0fkd_l14sig_s0`, best.pt on the laptop in `kout_r3b/`; not in git). We picked seed 0 by val all-pairs accuracy (0.700, the highest), our standing best.pt rule (D22). It also has the highest val hi. Test scores were not used to pick it, even though seed 0 has the lowest test hi (0.745). The paper reports the 3-seed mean. Next: `python -m keepr.export --ckpt kout_r3b/.../best.pt` to INT8 ONNX and swap it into the app (D26). Experiments for accuracy are closed.
+
 ---
 
 ## D24 · Event grouping for large folders: EXIF trust check + event → scene → person → burst hierarchy (PROPOSED, 5 Dec 2026)
