@@ -144,6 +144,12 @@ Reading:
 
 **Final model locked (5 Dec, hamza: "wrap our tests after these ones run").** The student is **EffB0 + CLIP-L & SigLIP2 feature KD, seed 0** (`20261205_effb0fkd_l14sig_s0`, best.pt on the laptop in `kout_r3b/`; not in git). We picked seed 0 by val all-pairs accuracy (0.700, the highest), our standing best.pt rule (D22). It also has the highest val hi. Test scores were not used to pick it, even though seed 0 has the lowest test hi (0.745). The paper reports the 3-seed mean. Next: `python -m keepr.export --ckpt kout_r3b/.../best.pt` to INT8 ONNX and swap it into the app (D26). Experiments for accuracy are closed.
 
+**Ensemble check (6 Dec, 3 AM PKT, hamza's ask; no GPU).** Mean of saved logits from the D25 students, computed in the cloud from the preds in git. Files are in `results/ensemble/summary.csv`. High-agreement here uses the strict rule (vote_frac > 0.7 or < 0.3), which gives 289 test pairs, so single-model test numbers differ from the official 290-pair ones by up to 0.003.
+- 3 two-teacher seeds averaged: **val hi 0.782, test hi 0.772**. The single-model means are 0.774 and 0.762, so averaging gives about +1 point at 3× the size and compute (15.9M params, 3 forward passes per photo).
+- All 4 EffB0 students (+ SigLIP-only): val hi 0.784, test hi 0.782 (+1.0 / +2.0) at 4× the cost (21.2M).
+- 2 seeds (0 + 2, 10.6M): val hi 0.782, test hi 0.775.
+- **Verdict:** a real but small gain. It is below hamza's bar for doubling the parameters (+2 points val hi), and it breaks the <10M budget. It goes in the paper as an ensemble row, and the app keeps the single seed 0 model.
+
 **Export (5 Dec, laptop CPU, main at cf10f32).** `python -m keepr.export` on seed 0 best.pt wrote `app/public/models/` (git-ignored). FP32 is 16.0 MB with max |Δ| 3e-6 vs PyTorch. **INT8 weights-only is 4.3 MB with max |Δ| 0.014 logits; this is the file to ship.** INT8 dynamic is broken (scores off by ~3); don't use it. T = 0.781, ImageNet mean/std, 224 px. The app scores one view per photo (no flip TTA), so expect up to ~0.01 below the TTA numbers above. App unit tests pass 7/7 with the new files. Test-pair accuracy of the ONNX files was not re-measured, because the images are not on the laptop.
 
 ---
