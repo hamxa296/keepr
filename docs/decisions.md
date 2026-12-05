@@ -6,7 +6,7 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ## D24 · Event grouping for large folders: EXIF trust check + event → scene → person → burst hierarchy (PROPOSED, 5 Dec 2026)
 
-**Status.** Design only, not built; waiting for hamza's approval. Full design: [`docs/planning/event_grouping_design.md`](planning/event_grouping_design.md).
+**Status.** Design only, not built. hamza (5 Dec): wait until the final model is locked, then build it as the end-of-project add-on. Full design: [`docs/planning/event_grouping_design.md`](planning/event_grouping_design.md).
 
 **Finding.** Today's `/bursts` grouping (D18/D19) is one level of average-linkage clustering on `0.75·cos(embed) + 0.25·cos(colour layout)`. It reads no EXIF time, GPS or faces, and is O(n³). On a conference folder it would merge a whole prize ceremony or talk session into one group (one "Best" for all recipients/speakers), because the background dominates and the scorer embed was trained for quality, not identity.
 

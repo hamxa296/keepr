@@ -1,6 +1,6 @@
 # Keepr — Event grouping for large folders (design)
 
-> **Version 1.0** · 5 Dec 2026 · Status: **proposed, not built** (waiting for hamza's approval). Decision entry: [D24](../decisions.md).
+> **Version 1.0** · 5 Dec 2026 · Status: **approved for later**: build after the final model is locked (hamza, 5 Dec). Decision entry: [D24](../decisions.md).
 > Scope: the end-of-project grouping add-on (runs before the ranker, no retraining of the ranker). Use case that drives it: a whole conference folder, hundreds to a few thousand photos.
 
 ## 1. What the app does today (`app/lib/bursts.ts`, `app/app/bursts/page.tsx`)
