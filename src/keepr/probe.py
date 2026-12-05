@@ -84,7 +84,12 @@ def build_backbone(name: str):
         model = CLIPModel.from_pretrained(arg)
         tf = T.Compose([T.Resize(size, interpolation=bic), T.CenterCrop(size), T.ToTensor(),
                         T.Normalize(CLIP_MEAN, CLIP_STD)])
-        return model, (lambda x: model.get_image_features(pixel_values=x)), tf
+        def fwd(x):  # newer transformers return a ModelOutput here instead of a tensor
+            out = model.get_image_features(pixel_values=x)
+            if not torch.is_tensor(out):
+                out = getattr(out, "image_embeds", None) or model.visual_projection(out.pooler_output)
+            return out
+        return model, fwd, tf
     if kind == "timm":
         import timm
         if "dinov2" in arg:
