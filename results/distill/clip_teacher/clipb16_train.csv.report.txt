@@ -1,0 +1,9 @@
+pairs 10940  (high-agreement 6134)
+out-of-fold accuracy, all pairs     0.6925
+out-of-fold accuracy, high-agree    0.7742
+correlation with vote_frac          0.5402
+temperature fit to vote_frac        1.583
+mean |p - 0.5|                      0.1157
+mean entropy weight w               0.0687  (Qwen 7B: 0.055)
+pairs with w >= 0.2                 0.096
+folds 5, seeds [0, 1, 2], 152s, feats /kaggle/input/datasets/hamxa296/keepr-feats/clip_vitb16.npy

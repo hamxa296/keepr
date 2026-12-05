@@ -1,0 +1,30 @@
+data:
+  image_root: /kaggle/input/datasets/hamxa296/phototriage-keepr/train_val
+  image_size: 224
+  limit: null
+  num_workers: 2
+  pairs_csv: data/processed/pairs.csv
+eval:
+  ece_bins: 15
+  test_agreement_threshold: 0.7
+model:
+  backbone: efficientnet_b0
+  pretrained: true
+output_dir: /kaggle/working/outputs
+run_name: 20261205_effb0kd_clip_s0
+seed: 0
+train:
+  amp: true
+  batch_size: 32
+  distill:
+    lambda: 0.5
+    min_conf: 0.0
+    min_mass: 0.5
+    teacher_csv: /kaggle/working/teacher/clipb16_train.csv
+    temperature: 1.0
+    weighting: none
+  epochs: 4
+  lr: 0.0001
+  optimizer: adamw
+  soft_labels: false
+  weight_decay: 0.01

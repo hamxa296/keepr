@@ -4,6 +4,39 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D21 · CLIP-head teacher (step 9): a cleaner teacher than Qwen, but distillation still gives no accuracy gain (5 Dec 2026)
+
+**What.** `python -m keepr.clip_teacher` turns the frozen CLIP ViT-B/16 + MLP head (D13, 0.806 test hi-agree) into a teacher for the EffB0 student. The train series are split into 5 folds; each fold's train pairs are scored by heads trained on the other 4 folds (3 seeds, logits averaged, best epoch on val), so the teacher never labels a pair it was fitted on. A feature head has no presentation order, so `p_ab = p_ba`; the temperature (1.58) is fit on the out-of-fold logits against vote_frac and baked into the CSV, and distillation runs with `temperature=1.0`. Everything else matches the Qwen runs (D15): `weighting=none`, λ = 0.5, 4 epochs. Teacher built on Kaggle CPU in 152 s inside the GPU kernel `keepr-kd-clip-s01` (commit c87accb), seeds 0 and 1 trained in parallel on T4 ×2. Files: `results/distill/clip_teacher/` (teacher CSV + report) and `results/distill/<run>/` (config, log, preds, metrics, plots; also the Qwen seeds 1-2 from `keepr-distill-s12`).
+
+**Teacher quality, out-of-fold on all 10,940 train pairs.**
+
+| Teacher | acc all | acc high-agreement | corr with vote_frac | mean entropy weight | position bias |
+|---|---|---|---|---|---|
+| Qwen2.5-VL-7B, orders averaged (D14) | 0.669 | 0.750 | 0.49 | 0.055 | picks 2nd photo 96% |
+| CLIP head, cross-fitted | **0.693** | **0.774** | **0.54** | 0.069 | none (order-free) |
+
+**Student results (test = 290 high-agreement pairs; val = all 1,135 val pairs).**
+
+| Run | val acc | test hi-agree | ECE raw → scaled |
+|---|---|---|---|
+| Baseline, 3 seeds (D9) | 0.663 ± 0.009 | 0.730 ± 0.018 | 0.117 → 0.061 |
+| Qwen teacher, 3 seeds (D14) | 0.660 ± 0.008 | 0.714 ± 0.031 | 0.057 → 0.046 |
+| CLIP teacher, seed 0 | 0.664 | 0.728 | 0.056 → 0.058 |
+| CLIP teacher, seed 1 | 0.663 | 0.724 | 0.074 → 0.085 |
+| CLIP teacher, 2 seeds | 0.664 ± 0.001 | 0.726 ± 0.002 | 0.065 → 0.072 |
+
+**Reading.**
+- The CLIP teacher is better than Qwen on every teacher metric and has no order bias, so the "biased teacher" explanation for Qwen's null result is now tested: a cleaner teacher does **not** move the student either. Val stays at 0.663–0.664, test hi-agree 0.726 is inside the baseline's 0.730 ± 0.018. **No accuracy gain; the 0.70 val target is not reached.**
+- Like Qwen, the teacher term lowers raw ECE (0.117 → 0.065) and the fitted temperature drops to about 1, so distillation mainly regularises confidence.
+- Likely reason: the teacher is only ~0.02–0.04 better than the student on high-agreement pairs, and every train pair already has a human label, so the soft target adds little new information at λ = 0.5. A teacher term could matter more on unlabelled photos (e.g. extra Phototriage series or the phone set), which we don't have labels for anyway.
+- Seed 2 not run: two seeds already sit at ±0.002, and the GPU slots were needed for the ablations (D16).
+
+**Failures and notes.** My first push duplicated the Qwen seeds 1-2 kernel another session had launched a minute earlier; I deleted mine before it ran. Kaggle allows only 2 GPU batch sessions at once, so ablate A/B queued behind these runs.
+
+**Next.** Distillation (either teacher) is not the route to val ≥ 0.70 at this λ. Options if it is revisited: tune λ on val (1.0, 2.0), or distil on extra unlabelled photos. The ablations in D16 (shared augmentation, gentler fine-tuning, soft labels, 288 px) are the remaining accuracy levers.
+
+---
+
 ## D20 · Face pseudo-labels, first pass (row 35): MediaPipe on 12.5k Phototriage photos, thresholds fit on CEW and CelebA (5 Dec 2026)
 
 **What.** `python -m keepr.face_labels` runs MediaPipe FaceLandmarker (Tasks API; 478 landmarks, blendshapes, head-pose matrix) on every Phototriage photo in `pairs.csv` (resized to ≤ 1280 px for detection, measurements in full-resolution pixels), on all CEW faces and on a 6,000-face CelebA sample. Per face: EAR (6-point eye landmarks, both eyes averaged), yaw and pitch, Laplacian variance of the face crop resized to 112×112 before measuring, and the MediaPipe blink and smile blendshapes as extra columns. Kaggle CPU run `keepr-faces` (652 s). Output: `results/face_labels/face_labels.csv` (9,542 rows, the `data/face_labels.csv` contract plus `blink`, `smile_score`, `split`) and its `.report.txt`; copy it to `data/face_labels.csv` to use it (data/ is not committed).
