@@ -160,14 +160,16 @@ No dependency on the VLM teacher, and almost no hand labelling.
 
 | Check | Go if | Switch if | Number | Pass? |
 |---|---|---|---|---|
-| Data access | Phototriage on disk by Sat | No Phototriage and no FGAesthetics | | |
-| Small model (val pair accuracy) | ≥ 0.68 | ≤ 0.62 after tuning | | |
-| Stable over 3 seeds | std ≤ 0.02 | Results jump around a lot | | |
-| Browser speed (ms per photo) | < 100 ms | > 300 ms even at INT8 | | |
-| Trust (ECE before T / abstain gain) | ECE > 0.05 or gain ≥ 3 points | Not a switch: a weaker story only | | |
-| CLIP ViT-B/16 head baseline (val pair accuracy) | — (reference for H1) | — | | |
-| Student ÷ CLIP accuracy | ≥ 0.95 is on track for H1 | Not a switch: shrink the H1 claim | | |
-| VLM teacher (bonus) | ≥ 60% on order-consistent pairs | Not a switch: drop the teacher | | |
+| Data access | Phototriage on disk by Sat | No Phototriage and no FGAesthetics | Phototriage on Kaggle 28 Nov | Pass |
+| Small model (val pair accuracy) | ≥ 0.68 | ≤ 0.62 after tuning | 0.663 (3 seeds; test hi-agree 0.730) | Grey zone |
+| Stable over 3 seeds | std ≤ 0.02 | Results jump around a lot | val std 0.009, test std 0.018 | Pass |
+| Browser speed (ms per photo) | < 100 ms | > 300 ms even at INT8 | 63.2 ms (INT8 weights-only, 4.3 MB) | Pass |
+| Trust (ECE before T / abstain gain) | ECE > 0.05 or gain ≥ 3 points | Not a switch: a weaker story only | ECE 0.117 → 0.061 after T; abstain-20% gain +2.4 pts | Pass |
+| CLIP ViT-B/16 head baseline (val pair accuracy) | — (reference for H1) | — | 0.670 val, 0.806 test hi-agree (MLP head) | — |
+| Student ÷ CLIP accuracy | ≥ 0.95 is on track for H1 | Not a switch: shrink the H1 claim | 0.99 val, 0.91 test hi-agree | Mixed: H1 missed on test |
+| VLM teacher (bonus) | ≥ 60% on order-consistent pairs | Not a switch: drop the teacher | 0.892, but only 7% of pairs are order-consistent | Pass on paper; weak in practice |
+
+Numbers filled 5 Dec 2026 from `results/baseline_effb0/*/metrics.json`, D12, D13, D14. Plots: [`reliability.png`](../../results/figures/reliability_s0.png), [`risk_coverage.png`](../../results/figures/risk_coverage_s0.png).
 
 **Decision rule:** stay on the Phototriage plan if the first four rows pass. Otherwise switch to the simpler culler (face-state heads trained on CEW/CelebA + an image-quality head). It's the same app and team, and nothing built this week is wasted.
 

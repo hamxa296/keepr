@@ -66,14 +66,13 @@ pip install -e .
 
 ## Feasibility decision (Fri 4 Dec 2026)
 
-_To be filled in from the scorecard: GO on the Phototriage plan, or SWITCH to the simpler
-culler._
+**Proposed: GO on the Phototriage plan** (to be confirmed by the team). Three of the four gating rows pass; student accuracy is in the grey zone, so the simpler-culler fallback stays open until the 12 Dec checkpoint (student val ≥ 0.70). Details: [memo](docs/memo_feasibility.md), [scorecard](docs/planning/feasibility_checklist.md#scorecard).
 
 | Check | Go if | Number | Pass? |
 |---|---|---|---|
-| Data access | Phototriage on disk by Sat 28 Nov | | |
-| Small model (val pair accuracy) | ≥ 0.68 | | |
-| Stable over 3 seeds | std ≤ 0.02 | | |
-| Browser speed (ms per photo) | < 100 ms | | |
-| Trust (ECE before T / abstain gain) | ECE > 0.05 or gain ≥ 3 points | | |
-| VLM teacher (bonus) | ≥ 60% on order-consistent pairs | | |
+| Data access | Phototriage on disk by Sat 28 Nov | On Kaggle 28 Nov | Pass |
+| Small model (val pair accuracy) | ≥ 0.68 | 0.663 (3 seeds) | Grey zone |
+| Stable over 3 seeds | std ≤ 0.02 | 0.009 val / 0.018 test | Pass |
+| Browser speed (ms per photo) | < 100 ms | 63.2 ms | Pass |
+| Trust (ECE before T / abstain gain) | ECE > 0.05 or gain ≥ 3 points | ECE 0.117 | Pass |
+| VLM teacher (bonus) | ≥ 60% on order-consistent pairs | 0.892 on 7% of pairs | Pass, weak |
