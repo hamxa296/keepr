@@ -118,8 +118,8 @@ Trust check and the large baseline, mostly on CPU from saved files.
 VLM teacher probe (a bonus: if it fails, drop it, not the project).
 
 - [ ] **[A]** On Kaggle T4 ×2: Qwen2.5-VL-7B in fp16 split across both GPUs (`device_map="auto"`, about 16 GB of weights over 32 GB), or in 4-bit on one GPU (about 6 GB). Time 20 pairs first. Take 300–500 validation pairs and ask "Two photos of the same scene. Which would most people keep? Answer A or B." Save P(A) and P(B).
-- [ ] **[A]** Run every pair in both orders and save `teacher/qwen7b.csv` with the seconds per pair.
-- [ ] **[B]** On CPU: teacher accuracy (orders averaged), flip rate (% of verdicts that follow position, not content), and accuracy on order-consistent pairs only.
+- [x] **[A]** Run every pair in both orders and save `teacher/qwen7b.csv` with the seconds per pair. *Done (D14): Qwen2.5-VL-7B, 500 val probe pairs + all 10,940 train pairs, 0 failures, 1.77 s/pair on T4 ×2; Kaggle dataset `hamxa296/keepr-qwen7b`.*
+- [x] **[B]** On CPU: teacher accuracy (orders averaged), flip rate (% of verdicts that follow position, not content), and accuracy on order-consistent pairs only. *Done (D14, D15): train accuracy 0.669 (high-agreement 0.750), flip rate 0.927, first-shown-wins 0.036 (picks the second photo 96% of the time), 800 order-consistent pairs (7.3%) at 0.905. Gate (≥ 0.60) passes, but only on 7% of pairs. The CLIP-head teacher is the cross-fitted alternative (step 9).*
 - [ ] **[C]** In the app: group photos into bursts (cosine similarity of embeddings) and show a "Best" badge from the real model.
 
 **Done when:** teacher numbers are in the scorecard, and the app picks a best photo per burst.
