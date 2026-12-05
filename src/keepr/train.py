@@ -53,12 +53,34 @@ def seed_everything(seed: int) -> None:
 
 def make_loader(df, cfg, train: bool, device: torch.device) -> DataLoader:
     d = cfg["data"]
-    ds = PairDataset(df, d["image_root"], d.get("image_size", 224), train=train)
+    ds = PairDataset(df, d["image_root"], d.get("image_size", 224), train=train,
+                     pair_aug=d.get("pair_aug", "independent"))
     g = torch.Generator().manual_seed(cfg.get("seed", 0))
     return DataLoader(ds, batch_size=cfg["train"]["batch_size"], shuffle=train, generator=g,
                       num_workers=d.get("num_workers", 2), pin_memory=device.type == "cuda",
                       drop_last=train and len(ds) > cfg["train"]["batch_size"],
                       persistent_workers=d.get("num_workers", 2) > 0)
+
+
+def param_groups(model, t: dict):
+    """Gentler fine-tuning (D16). train.freeze_stages=N freezes the stem and the first N backbone
+    stages (timm EfficientNet: conv_stem, bn1, blocks[0..6]). train.backbone_lr sets a lower lr for
+    the backbone; the head keeps train.lr. Defaults (0, = lr) reproduce the D5 baseline exactly."""
+    bb = model.scorer.backbone
+    n = int(t.get("freeze_stages", 0) or 0)
+    if n > 0:
+        frozen = [getattr(bb, "conv_stem", None), getattr(bb, "bn1", None)] + list(bb.blocks[:n])
+        for mod in frozen:
+            if mod is not None:
+                for p in mod.parameters():
+                    p.requires_grad_(False)
+    lr = float(t["lr"])
+    blr = float(t.get("backbone_lr") or lr)
+    bb_params = [p for p in bb.parameters() if p.requires_grad]
+    head_params = [p for p in model.scorer.head.parameters() if p.requires_grad]
+    n_frozen = sum(p.numel() for p in bb.parameters() if not p.requires_grad)
+    print(f"optim: lr={lr} backbone_lr={blr} freeze_stages={n} frozen_params={n_frozen}", flush=True)
+    return [{"params": bb_params, "lr": blr}, {"params": head_params, "lr": lr}], [blr, lr]
 
 
 def pair_loss(logit, label, vote, soft: bool):
@@ -139,9 +161,10 @@ def main(argv=None):
     val_dl = make_loader(val_df, cfg, False, device)
 
     model = build_model(cfg).to(device)
-    opt = torch.optim.AdamW(model.parameters(), lr=float(t["lr"]), weight_decay=float(t.get("weight_decay", 1e-2)))
+    groups, max_lrs = param_groups(model, t)
+    opt = torch.optim.AdamW(groups, weight_decay=float(t.get("weight_decay", 1e-2)))
     steps = t["epochs"] * max(len(train_dl), 1)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=float(t["lr"]), total_steps=steps,
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=max_lrs, total_steps=steps,
                                                 pct_start=t.get("warmup_frac", 0.05))
     scaler = torch.amp.GradScaler(device.type, enabled=amp)
 

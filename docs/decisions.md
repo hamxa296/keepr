@@ -4,6 +4,19 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D16 · Accuracy push toward val ≥ 0.70: shared pair augmentation, gentler fine-tuning, soft labels, one change per run on seed 1 (5 Dec 2026)
+
+**Decision.** Three new switches, all off by default so the D5 baseline is unchanged:
+- `data.pair_aug=shared`: one random crop (as fractions of each image) and one flip per pair, applied to both photos. Independent crops mean part of the score gap the model has to explain is crop noise rather than photo quality.
+- `train.backbone_lr` and `train.freeze_stages`: a lower lr for the backbone than for the head, and the stem plus the first N EfficientNet stages frozen. Every run so far peaks at epoch 1 and val loss then rises, which is overfitting; low-level filters from ImageNet don't need to move.
+- `train.soft_labels=true` (already existed, D5): BCE target = vote fraction instead of the 0/1 majority, so a 3-2 vote no longer counts as much as a 5-0 one.
+
+**Protocol.** Each change runs alone on **seed 1**, 4 epochs (2-3 for gentle fine-tuning), and is compared with the 4-epoch baseline seed 1 (val 0.657, test hi-agree 0.710). Seed 1 has two identical runs (`20261129_effb0_s1`, `20261204_effb0kd_none_s1`, within 0.001), so a difference is the change, not noise from the run. Winners are then combined and run on 3 seeds. Selection uses val only.
+
+**Alternatives.** Run all changes at once (fast, but we wouldn't know what helped, which the paper and viva need). Use seed 0 (its baseline was a 10-epoch run, so no clean comparison). Blur or colour augmentation (rejected: they change the very quality cues the model judges). A bigger backbone (kept for last: it costs browser speed and the H1 parameter budget).
+
+**Checks.** CPU smoke test on synthetic pairs: training runs with all switches on; with defaults it prints `backbone_lr=lr, freeze_stages=0`, the same optimisation as D5. The shared crop gives the same crop and flip to both images even when their sizes differ.
+
 ## D15 · Distillation seeds 1-2 use λ = 0.5; the Qwen teacher is strongly position-biased (4 Dec 2026)
 
 **Decision.** Distillation seeds 1 and 2 run with `weighting=none`, `lambda=0.5`, `T_teacher=1.39`, the same settings as seed 0 (`20261204_effb0kd_none_s0`). The teacher CSV is attached from the Kaggle dataset `hamxa296/keepr-qwen7b`.
