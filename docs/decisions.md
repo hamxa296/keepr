@@ -131,6 +131,25 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **Checks.** CPU smoke test on synthetic pairs: training runs with all switches on; with defaults it prints `backbone_lr=lr, freeze_stages=0`, the same optimisation as D5. The shared crop gives the same crop and flip to both images even when their sizes differ.
 
+**Results (5 Dec, seed 1, Kaggle `keepr-ablate-a` and `keepr-ablate-b` at commit 94a14b9, two runs per kernel in parallel on T4 ×2).** Files in `results/ablations/<run>/`, rows in `results/results_sheet.csv`.
+
+| Run (one change each) | val acc | test hi-agree | test all | ECE raw → scaled | best epoch |
+|---|---|---|---|---|---|
+| Baseline seed 1 (reference) | 0.657 | 0.710 | 0.642 | 0.140 → 0.079 | 1 |
+| Shared pair augmentation | 0.657 | **0.738** | **0.675** | 0.144 → 0.055 | 3 |
+| Gentle fine-tuning (backbone lr 1e-5, freeze 2 stages, 3 ep) | **0.556** | 0.600 | 0.576 | 0.037 → 0.030 | 1 |
+| Soft labels (vote_frac) | 0.662 | 0.721 | 0.646 | 0.049 → 0.055 | 3 |
+| Input 288 px | 0.662 | 0.721 | 0.661 | 0.116 → 0.059 | 2 |
+
+**Reading (selection on val only).**
+- **None reaches val 0.70.** The best val is 0.662 (soft labels, 288 px), +0.005 over the reference, which is inside seed noise (baseline seeds span 0.657–0.673).
+- Shared augmentation leaves val unchanged but gives the best test numbers (0.738 hi-agree, 0.675 all, +0.033 all pairs over the reference). Val does not pick it, so this is reported, not selected.
+- Soft labels is the only run where val loss keeps falling to the last epoch (0.636 → 0.618) and val accuracy is still rising at epoch 3, so it is not overfitting like the others; it also gives the best raw calibration (ECE 0.049). It may gain from more epochs.
+- **Failure:** gentle fine-tuning underfits badly. With backbone lr 1e-5 and two stages frozen, train loss only drops 0.693 → 0.664 in 3 epochs and val reaches 0.556. The "overfitting after epoch 1" diagnosis was right (the other runs' train loss falls to ~0.23 while val loss rises), but this cure is far too strong. A middle setting (backbone lr 3e-5, no freezing) is untested.
+- 288 px costs about 1.7× the training time per epoch and does not help val; not worth its browser cost.
+
+**Next.** Combining soft labels + shared augmentation (+ more epochs for soft labels) on 3 seeds is the cheapest next run, but nothing here closes the 0.037 gap to 0.70; the 12 Dec checkpoint should plan for the grey-zone path unless a stronger backbone is tried.
+
 ## D15 · Distillation seeds 1-2 use λ = 0.5; the Qwen teacher is strongly position-biased (4 Dec 2026)
 
 **Decision.** Distillation seeds 1 and 2 run with `weighting=none`, `lambda=0.5`, `T_teacher=1.39`, the same settings as seed 0 (`20261204_effb0kd_none_s0`). The teacher CSV is attached from the Kaggle dataset `hamxa296/keepr-qwen7b`.
