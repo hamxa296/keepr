@@ -4,6 +4,20 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D24 · Event grouping for large folders: EXIF trust check + event → scene → person → burst hierarchy (PROPOSED, 5 Dec 2026)
+
+**Status.** Design only, not built; waiting for hamza's approval. Full design: [`docs/planning/event_grouping_design.md`](planning/event_grouping_design.md).
+
+**Finding.** Today's `/bursts` grouping (D18/D19) is one level of average-linkage clustering on `0.75·cos(embed) + 0.25·cos(colour layout)`. It reads no EXIF time, GPS or faces, and is O(n³). On a conference folder it would merge a whole prize ceremony or talk session into one group (one "Best" for all recipients/speakers), because the background dominates and the scorer embed was trained for quality, not identity.
+
+**Proposed.** (1) Read `DateTimeOriginal`/sub-seconds/camera/GPS with exifr; never use file modified time. A per-folder, per-camera rule-based trust check (coverage, not collapsed to one time, plausible dates, time-neighbours look more alike than random pairs); on failure fall back to visual only and tell the user. (2) Hierarchy: events from adaptive time gaps (+ GPS jumps > 1 km), scenes from time-constrained agglomerative clustering (also fixes the O(n³) cost), a person split, then bursts. (3) Person split: BlazeFace + a small face-embedding net; identities seen in ≥ 50% of a scene are "constant" (presenters, chair), a change in the main "varying" face starts a new sub-group. No retraining.
+
+**Alternatives.** Always trust EXIF (fails on transfers); ignore time (loses the strongest event signal); a learned clock-error classifier (no labels); flat HDBSCAN (no time or people); person re-ID or CLIP crops for the split (heavier / encode clothes not identity); VLM captions (too slow in browser).
+
+**Evaluation.** Phototriage series for bursts (D19); 2–3 hand-labelled real event folders (event/scene/subject/burst ids) as a test set; stress tests (all timestamps set to one value, EXIF stripped, one camera +1 h, shuffled times); ARI/NMI per level, event boundary F1, subject coverage (share of recipients that get their own Best), trust-check detection/false-alarm rates, seconds per 1,000 photos; ablation visual → +time → +GPS → +faces.
+
+---
+
 ## D23 · Round 2 of the accuracy push: soft + shared on 3 seeds, a middle fine-tuning setting, EfficientNet-B2 (5 Dec 2026)
 
 **What.** Follow-ups to D16, run on Kaggle T4 ×2 (`keepr-softshared-a`, `keepr-softshared-b` at commit 3a20195; `keepr-effb2`). Files in `results/ablations/<run>/`, rows in `results/results_sheet.csv`. Val high-agreement (D22's new checkpoint metric, 642 pairs) is shown next to val on all pairs.
