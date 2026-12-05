@@ -1,0 +1,2 @@
+50aa6ea8e98d8caa609e7e1252a239a7765ad4a3
+bursts: python scripts/check_bursts.py --image-root $DATA --model /tmp/models/keepr_scorer_int8_weights.onnx --out /kaggle/working/bursts_check

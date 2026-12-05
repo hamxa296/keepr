@@ -4,6 +4,28 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D19 · /bursts grouping checked on real Phototriage series: embed weight 0.75, threshold 0.45 beats the D18 default (5 Dec 2026)
+
+**What.** `scripts/check_bursts.py` runs the app's grouping (blend of embed cosine and 8×8 colour-layout cosine, average linkage, stop below the threshold; `app/lib/bursts.ts`) on Phototriage **val** series, which are real near-duplicate sets, so a series is a ground-truth group. A simulated camera roll pools 8 series; 200 rolls of 8 random series and 200 rolls of 8 consecutive series ids (neighbours are often the same trip, the harder case). Score: adjusted Rand index (ARI) against series membership. Model: the INT8 weights-only scorer re-exported with `embed` (D18). Kaggle CPU run `keepr-bursts-check`; outputs in `results/bursts_check/` (grid.csv, similarity.csv, bursts.log).
+
+**Result.** 1,181 val photos in 456 series (median 2 per series).
+
+| Setting | ARI, random rolls | ARI, consecutive rolls | groups found (8 true) |
+|---|---|---|---|
+| D18 default: weight 0.5, threshold 0.50 | 0.790 | 0.742 | 10.1 |
+| weight 0.75, threshold 0.40 | **0.867** | 0.789 | 8.8 |
+| weight 0.75, threshold 0.45 | 0.856 | **0.809** | 9.2 |
+| embed only (1.0), threshold 0.45 | 0.831 | 0.779 | |
+| colour layout only (0.0), best threshold | 0.481 | 0.474 | |
+
+- On real series the embedding carries most of the grouping signal; the colour layout alone is weak (ARI ≤ 0.48). Mixing in 25% layout still helps a little over embed only (0.856 vs 0.831 at 0.45).
+- This is the opposite lean from the synthetic demo set in D18, where embed alone split blurred copies from sharp ones. Phototriage series hold real variation (pose, framing, timing), not synthetic blur, so the real-data check should win; the synthetic failure mode stays a known limit.
+- Same-series vs different-series similarity at weight 0.75: mean 0.626 vs 0.112; 10th percentile of same-series 0.370 vs 90th percentile of different-series 0.270, so a threshold around 0.40–0.45 sits in the gap.
+
+**Recommendation (not applied).** Set `MODEL_WEIGHT = 0.75` and `THRESHOLD.initial = 0.45` in `app/lib/bursts.ts`. Not changed here because the app is owned by the D18 thread. Caveat: weight and threshold were picked on val, so these ARIs are optimistic by a little; there is no separate burst test set yet.
+
+---
+
 ## D18 · App: burst grouping + "Best" badge (row 33), screenshots + speed (row 38) (5 Dec 2026)
 
 **What.** New `/bursts` page: drop in a camera roll, it scores every photo once with the shipped INT8 weights-only model (D12), groups the photos into bursts, and in each burst marks **Best**, or **Not sure** on the top two when the calibrated P(best beats runner-up) = sigmoid((s1 − s2)/T), T = 1.49, is below 0.60. A slider sets how strict grouping is ("Same event" 0.30 ↔ "Exact burst" 0.80, default 0.50). Screenshots in `docs/figures/app/` (home, bursts, bursts at strict 0.80, speed).
