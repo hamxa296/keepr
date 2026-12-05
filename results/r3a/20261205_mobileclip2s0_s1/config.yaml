@@ -1,0 +1,25 @@
+data:
+  image_root: /kaggle/input/datasets/hamxa296/phototriage-keepr/train_val
+  image_size: 224
+  limit: null
+  norm: unit
+  num_workers: 2
+  pairs_csv: data/processed/pairs.csv
+eval:
+  ece_bins: 15
+  test_agreement_threshold: 0.7
+  tta: true
+model:
+  backbone: openclip:MobileCLIP2-S0:dfndr2b
+  pretrained: true
+output_dir: /kaggle/working/outputs
+run_name: 20261205_mobileclip2s0_s1
+seed: 1
+train:
+  amp: true
+  batch_size: 32
+  epochs: 4
+  lr: 5.0e-05
+  optimizer: adamw
+  soft_labels: false
+  weight_decay: 0.01
