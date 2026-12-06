@@ -1,0 +1,73 @@
+[{"stream_name":"stderr","time":1.719754933,"data":"/kaggle/src/script.py:20: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).\n"}
+,{"stream_name":"stderr","time":1.719794789,"data":"  print(\"SCRIPT_START_UTC\", datetime.datetime.utcnow().isoformat(), flush=True)\n"}
+,{"stream_name":"stdout","time":1.721091573,"data":"SCRIPT_START_UTC 2026-12-06T01:01:57.978839\n"}
+,{"stream_name":"stdout","time":1.762797048,"data":"name, memory.total [MiB]\n"}
+,{"stream_name":"stdout","time":1.762819326,"data":"Tesla T4, 15360 MiB\n"}
+,{"stream_name":"stdout","time":1.762823741,"data":"Tesla T4, 15360 MiB\n"}
+,{"stream_name":"stdout","time":1.76282976,"data":"\n"}
+,{"stream_name":"stdout","time":7.838855512,"data":"KEEPR_COMMIT d4c4c704080dedef8546d6399b8997ee865ebf60\n"}
+,{"stream_name":"stdout","time":17.952024038,"data":"INPUT /kaggle/input/datasets\n"}
+,{"stream_name":"stdout","time":20.011053998,"data":"DATA = /kaggle/input/datasets/hamxa296/phototriage-keepr/train_val | TEACHER =  | FEATS = \n"}
+,{"stream_name":"stdout","time":20.01123709,"data":"SETUP: bash scripts/r3.sh setup\n"}
+,{"stream_name":"stdout","time":197.119134536,"data":"wrote data/processed/pairs.csv: 12558 pairs, image paths relative to /kaggle/input/datasets/hamxa296/phototriage-keepr/train_val (train_val_imgs/)\n"}
+,{"stream_name":"stdout","time":197.11916144,"data":"       pairs  series  high_agreement  label_mean\n"}
+,{"stream_name":"stdout","time":197.119165429,"data":"split                                           \n"}
+,{"stream_name":"stdout","time":197.119168518,"data":"test     483     195             290    0.484472\n"}
+,{"stream_name":"stdout","time":197.119171437,"data":"train  10940    4104            6118    0.491316\n"}
+,{"stream_name":"stdout","time":197.119174333,"data":"val     1135     456             642    0.562115\n"}
+,{"stream_name":"stdout","time":197.119191827,"data":"ties (vote_frac == 0.5): 92  pairs with n_votes: 100%\n"}
+,{"stream_name":"stdout","time":197.310929284,"data":"SETUP_EXIT 0\n"}
+,{"stream_name":"stdout","time":210.125131973,"data":"JOB_START A gpu=0: bash scripts/r3_jobs.sh mc2kd2_s1\n"}
+,{"stream_name":"stdout","time":225.035197903,"data":"[A] run=20261205_mc2fkd_l14sig_s1 device=cuda gpu=Tesla T4 amp=True\n"}
+,{"stream_name":"stdout","time":225.101743097,"data":"[A] pairs: train=10940 val=1135\n"}
+,{"stream_name":"stdout","time":251.015351168,"data":"[A] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":271.345364058,"data":"[A] /usr/local/lib/python3.13/dist-packages/open_clip/factory.py:555: UserWarning: QuickGELU mismatch between final model config (quick_gelu=False) and pretrained tag 'openai' (quick_gelu=True).\n"}
+,{"stream_name":"stdout","time":271.345408826,"data":"[A]   warnings.warn(\n"}
+,{"stream_name":"stdout","time":326.936283322,"data":"[A] feat_kd: teacher clip_l14 dim=768 size=224 params=304M\n"}
+,{"stream_name":"stdout","time":326.93791737,"data":"[A] feat_kd: teacher siglip2_so400m dim=1152 size=256 params=428M\n"}
+,{"stream_name":"stdout","time":327.675130505,"data":"[A] kd_pretrain: 10838 photos, 15 epochs, lr 0.0001, batch 64\n"}
+,{"stream_name":"stdout","time":722.396918367,"data":"[A] kd_pretrain epoch 0 loss 2.1227 per-teacher [1.2156, 1.2044] 395s\n"}
+,{"stream_name":"stdout","time":1092.859175453,"data":"[A] kd_pretrain epoch 1 loss 1.6620 per-teacher [0.9537, 0.9289] 370s\n"}
+,{"stream_name":"stdout","time":1462.486307863,"data":"[A] kd_pretrain epoch 2 loss 1.4755 per-teacher [0.8495, 0.8203] 370s\n"}
+,{"stream_name":"stdout","time":1832.430269887,"data":"[A] kd_pretrain epoch 3 loss 1.3655 per-teacher [0.7871, 0.7583] 370s\n"}
+,{"stream_name":"stdout","time":2202.573698545,"data":"[A] kd_pretrain epoch 4 loss 1.2806 per-teacher [0.7395, 0.7117] 370s\n"}
+,{"stream_name":"stdout","time":2572.316410194,"data":"[A] kd_pretrain epoch 5 loss 1.2160 per-teacher [0.7011, 0.6734] 370s\n"}
+,{"stream_name":"stdout","time":2942.614168648,"data":"[A] kd_pretrain epoch 6 loss 1.1663 per-teacher [0.67, 0.644] 370s\n"}
+,{"stream_name":"stdout","time":3313.200979487,"data":"[A] kd_pretrain epoch 7 loss 1.1200 per-teacher [0.6463, 0.6204] 371s\n"}
+,{"stream_name":"stdout","time":3683.183555542,"data":"[A] kd_pretrain epoch 8 loss 1.0865 per-teacher [0.6254, 0.6] 370s\n"}
+,{"stream_name":"stdout","time":4052.910360788,"data":"[A] kd_pretrain epoch 9 loss 1.0570 per-teacher [0.6107, 0.5868] 370s\n"}
+,{"stream_name":"stdout","time":4423.145310128,"data":"[A] kd_pretrain epoch 10 loss 1.0430 per-teacher [0.5979, 0.5748] 370s\n"}
+,{"stream_name":"stdout","time":4793.543276871,"data":"[A] kd_pretrain epoch 11 loss 1.0186 per-teacher [0.589, 0.5647] 370s\n"}
+,{"stream_name":"stdout","time":5163.910765583,"data":"[A] kd_pretrain epoch 12 loss 1.0109 per-teacher [0.5836, 0.56] 370s\n"}
+,{"stream_name":"stdout","time":5534.192427326,"data":"[A] kd_pretrain epoch 13 loss 1.0061 per-teacher [0.5811, 0.5583] 370s\n"}
+,{"stream_name":"stdout","time":5904.066446897,"data":"[A] kd_pretrain epoch 14 loss 1.0083 per-teacher [0.5794, 0.5564] 370s\n"}
+,{"stream_name":"stdout","time":5904.381716222,"data":"[A] optim: lr=5e-05 backbone_lr=5e-05 freeze_stages=0 frozen_params=0\n"}
+,{"stream_name":"stdout","time":6703.416992246,"data":"[A] epoch 0 train_loss 1.6089 feat_kd_loss 1.0121 val_loss 0.5850 val_acc 0.6978 val_hi 0.7913 799s\n"}
+,{"stream_name":"stdout","time":7482.152826412,"data":"[A] epoch 1 train_loss 1.3926 feat_kd_loss 1.0020 val_loss 0.6330 val_acc 0.6775 val_hi 0.7617 778s\n"}
+,{"stream_name":"stdout","time":8261.015439823,"data":"[A] epoch 2 train_loss 1.1958 feat_kd_loss 0.9734 val_loss 0.7217 val_acc 0.6775 val_hi 0.7664 778s\n"}
+,{"stream_name":"stdout","time":9039.370337366,"data":"[A] epoch 3 train_loss 1.0872 feat_kd_loss 0.9566 val_loss 0.7616 val_acc 0.6819 val_hi 0.7741 778s\n"}
+,{"stream_name":"stdout","time":9095.692596584,"data":"[A] best val_acc 0.6978 test_acc(all pairs) 0.6936\n"}
+,{"stream_name":"stdout","time":9095.692634078,"data":"[A] done, outputs in /kaggle/working/outputs/20261205_mc2fkd_l14sig_s1\n"}
+,{"stream_name":"stdout","time":9110.713828072,"data":"[A] 20261205_mc2fkd_l14sig_s1_test: 483 pairs, 290 high-agreement, T=1.174 (fit on val)\n"}
+,{"stream_name":"stdout","time":9110.713903654,"data":"[A]   accuracy_high_agreement     0.7828    0.7828\n"}
+,{"stream_name":"stdout","time":9110.713911365,"data":"[A]   accuracy_all                0.6936    0.6936\n"}
+,{"stream_name":"stdout","time":9110.713917323,"data":"[A]   ece                         0.0800    0.0679\n"}
+,{"stream_name":"stdout","time":9110.713923544,"data":"[A]   nll                         0.5996    0.5941\n"}
+,{"stream_name":"stdout","time":9110.713928828,"data":"[A]   brier                       0.2057    0.2046\n"}
+,{"stream_name":"stdout","time":9110.71393763,"data":"[A]   acc@100                     0.6936    0.6936\n"}
+,{"stream_name":"stdout","time":9110.713942721,"data":"[A]   acc@90                      0.7034    0.7034\n"}
+,{"stream_name":"stdout","time":9110.713947883,"data":"[A]   acc@80                      0.7158    0.7158\n"}
+,{"stream_name":"stdout","time":9110.713952841,"data":"[A]   acc@70                      0.7286    0.7286\n"}
+,{"stream_name":"stdout","time":9110.71395817,"data":"[A]   aurc                        0.2113    0.2113\n"}
+,{"stream_name":"stdout","time":9110.71397479,"data":"[A]   pearson_p_vs_vote           0.5422    0.5436\n"}
+,{"stream_name":"stdout","time":9110.71397915,"data":"[A]                                  raw    scaled\n"}
+,{"stream_name":"stdout","time":9110.713983444,"data":"[A] wrote /kaggle/working/outputs/20261205_mc2fkd_l14sig_s1/eval\n"}
+,{"stream_name":"stdout","time":9110.978634652,"data":"JOB_END A exit=0 t=9109s\n"}
+,{"stream_name":"stdout","time":9110.979488309,"data":"RESULTS {'A': 0} SCRIPT_SECONDS 9109.3\n"}
+,{"stream_name":"stderr","time":9114.116641682,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":9114.116676079,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":9114.548443613,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":9114.548470806,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":9115.506163819,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":9117.002118462,"data":"[NbConvertApp] Writing 293581 bytes to __results__.html\n"}
+]
