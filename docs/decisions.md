@@ -164,7 +164,7 @@ Reading:
 - KD helps MobileCLIP2 as well: +5.4 val hi over plain fine-tuning (0.737) and +2.8 over the frozen probe. This supports the paper's claim that feature KD from CLIP-L + SigLIP2 transfers across student architectures.
 - Abstention works better on this student: acc@80 is 0.716 against 0.694 at full coverage (+2.2 points), versus +3.0 for the EffB0 mean.
 - Overfits after epoch 0 like every other pair stage (val loss 0.585 → 0.762 by epoch 3).
-- Paper: reported as the accuracy-vs-size row (Pareto point above the <10M student). Confirming it would take 2 more seeds (~5 GPU h); not run unless hamza asks.
+- Paper: reported as the accuracy-vs-size row (Pareto point above the <10M student). Confirming it would take 2 more seeds (~5 GPU h). **hamza (6 Dec): keep EffB0, no more MobileCLIP2 seeds; the accuracy round is closed.**
 
 **Export (5 Dec, laptop CPU, main at cf10f32).** `python -m keepr.export` on seed 0 best.pt wrote `app/public/models/` (git-ignored). FP32 is 16.0 MB with max |Δ| 3e-6 vs PyTorch. **INT8 weights-only is 4.3 MB with max |Δ| 0.014 logits; this is the file to ship.** INT8 dynamic is broken (scores off by ~3); don't use it. T = 0.781, ImageNet mean/std, 224 px. The app scores one view per photo (no flip TTA), so expect up to ~0.01 below the TTA numbers above. App unit tests pass 7/7 with the new files. Test-pair accuracy of the ONNX files was not re-measured, because the images are not on the laptop.
 
