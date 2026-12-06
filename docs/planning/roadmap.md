@@ -4,8 +4,8 @@
   Versioned planning doc. The Markdown file is the source of truth for diffs;
   the PDF next to it is a snapshot of the same version. See docs/planning/README.md.
 -->
-> **Version 1.3** · 28 Nov 2026 · Live doc: https://claude.ai/artifact/2G1AJK548T3SncNZAPDrsd · PDF snapshot: [`Keepr_Research_Roadmap_v1.3.pdf`](Keepr_Research_Roadmap_v1.3.pdf)
-> Scope: AI341 project first; paper drafting is deferred until after 18 Dec 2026. Changes since 1.0: [CHANGELOG](CHANGELOG.md).
+> **Version 1.5** · 6 Dec 2026 · Live doc: https://claude.ai/artifact/2G1AJK548T3SncNZAPDrsd · PDF snapshot (v1.3): [`Keepr_Research_Roadmap_v1.3.pdf`](Keepr_Research_Roadmap_v1.3.pdf)
+> Scope: AI341 project first; paper drafting is deferred until after 13 Dec 2026 (AI341 deadline, moved from 18 Dec, decisions.md D28). Changes since 1.0: [CHANGELOG](CHANGELOG.md).
 > **Compute:** Kaggle only: T4 ×2 sessions, 30 GPU-hours/week for each of 3 teammates (90 h). Phototriage is a private Kaggle dataset. A lab RTX A2000 (12 GB) may become available but nothing depends on it.
 
 
@@ -19,7 +19,7 @@
 
 **The claim we will test:** a student under 10M parameters, distilled from human votes plus an order-debiased VLM teacher, reaches at least 95% of the accuracy of an 86M CLIP ViT-B baseline we train on the same Phototriage split, runs on-device, and has confidence that matches the human vote split. That lets it abstain on exactly the pairs people themselves disagree on.
 
-**What you walk away with:** the AI341 project (18 Dec), an arXiv preprint plus a conference or workshop submission (Jan–Mar 2027), and the Keepr app.
+**What you walk away with:** the AI341 project (13 Dec), an arXiv preprint plus a conference or workshop submission (Jan–Mar 2027), and the Keepr app.
 
 ## Crash course: the 10 ideas you need
 
@@ -221,9 +221,9 @@ Keepr roadmap · course deadline, then paper
 
 - [ ] **6 Dec:** VLM position-bias rate measured on 500 pairs. If more than 30% of verdicts don't change when the images are swapped, use only order-consistent pairs.
 
-- [ ] **12 Dec:** student at 0.75+ pair accuracy on validation **high-agreement** pairs (changed 5 Dec 2026 from 0.70+ on all val pairs, see decisions.md D22). If not, switch backbone before starting calibration.
+- [ ] **9 Dec** (was 12 Dec)**:** student at 0.75+ pair accuracy on validation **high-agreement** pairs (changed 5 Dec 2026 from 0.70+ on all val pairs, see decisions.md D22). If not, switch backbone before starting calibration.
 
-- [ ] **15 Dec:** shifted phone-photo set evaluated once; all AI341 plots done.
+- [ ] **11 Dec** (was 15 Dec)**:** shifted phone-photo set evaluated once; all AI341 plots done.
 
 - [ ] **31 Jan:** paper draft finished; re-run the gap searches before submitting.
 

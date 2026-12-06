@@ -3,7 +3,7 @@
 Pick the best photo in a series of near-duplicates with a small, calibrated, on-device model
 that says "not sure" on the pairs people themselves disagree on.
 
-AI341 Deep Neural Networks semester project (due **18 Dec 2026**). The work is designed so a
+AI341 Deep Neural Networks semester project (due **13 Dec 2026**, moved from 18 Dec, see [D28](docs/decisions.md)). The work is designed so a
 paper can follow (working title: *Know When It's a Toss-Up: Distilling Vision-Language Models
 into Calibrated, On-Device Series Photo Selection*), but paper drafting is deferred until after
 the course deadline.

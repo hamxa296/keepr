@@ -97,7 +97,7 @@ Today's clustering inside each subject sub-group at a high threshold (~0.6), plu
 | Time-constrained agglomerative | Plain agglomerative on all photos; k-means | Plain is O(n³) and merges look-alike scenes hours apart; k-means needs k and gives spherical clusters. |
 | Face embeddings for the person split | Re-use the scorer embed on person crops; person re-ID (OSNet, clothing-based); CLIP on crops; a VLM caption ("who is receiving") | The scorer embed was trained for quality, not identity. Re-ID handles backs/turned people but is heavier and confused by uniform dress codes (suits, gowns). CLIP crops encode "a man in a suit", not who. VLMs are too slow for the browser. In ceremony and talk photos the subject usually faces the camera, so faces are the cheapest strong signal. Re-ID stays as a fallback idea. |
 | Constant vs varying roles | Split whenever any face set changes | The presenters entering/leaving frame would cause false splits; only the changing person matters, as hamza said. |
-| No retraining | Train a grouping model end to end | No labelled event data, no time before 18 Dec; everything here uses existing nets plus rules. |
+| No retraining | Train a grouping model end to end | No labelled event data, no time before the 13 Dec deadline; everything here uses existing nets plus rules. |
 
 ## 4. How we evaluate it
 

@@ -1,6 +1,6 @@
 # Shifted phone-photo set: collection and labelling protocol
 
-> **Version 1.0** · 5 Dec 2026 · Owner: Person B · Sheet: "Phone-photo protocol + Label Studio"
+> **Version 1.1** · 6 Dec 2026 (deadline moved to 13 Dec, D28) · Owner: Person B · Sheet: "Phone-photo protocol + Label Studio"
 > Tools: [`scripts/phone_set.py`](../scripts/phone_set.py), Label Studio config [`configs/label_studio/phone_pairs.xml`](../configs/label_studio/phone_pairs.xml).
 
 ## Why this set exists
@@ -106,4 +106,4 @@ python scripts/phone_set.py collect --export <export.json> --out data/shifted_pa
 - [ ] Photos collected and cleaned (`prepare`), owner picks recorded
 - [ ] Label Studio project set up, 3 raters done
 - [ ] `shifted_pairs.csv` exported, private Kaggle dataset `keepr-shifted` made
-- [ ] Evaluated once on the final model (by 15 Dec)
+- [ ] Evaluated once on the final model (by Wed 9 Dec, tracker task 6)

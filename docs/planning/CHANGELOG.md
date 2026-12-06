@@ -4,6 +4,9 @@ Versions follow `MAJOR.MINOR` (see [README](README.md)). Newest first.
 
 ## Roadmap & Paper Plan
 
+### 1.5 — 6 Dec 2026
+- **AI341 deadline moved from 18 Dec to 13 Dec** (decisions.md D28). Checkpoints compressed to match the final phase tracker (6 / 9 / 11 / 13 Dec): the go/no-go check moves from 12 to 9 Dec, the shifted-set and plots checkpoint from 15 to 11 Dec. Header version also caught up (it still said 1.3 after the 1.4 change).
+
 ### 1.4 — 5 Dec 2026
 - **12 Dec checkpoint target changed** (decisions.md D22, hamza): student val **high-agreement** pair accuracy ≥ 0.75, replacing val ≥ 0.70 on all pairs. Reason: even the CLIP ViT-B/16 head reaches only 0.670 on all val pairs; near-split votes cap that metric. H1 unchanged.
 

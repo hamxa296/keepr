@@ -4,6 +4,16 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D28 · AI341 deadline moved from 18 Dec to 13 Dec 2026; checkpoints compressed (6 Dec 2026)
+
+**What.** The final submission is now due **Sun 13 Dec 2026** (hamza, 6 Dec), five days earlier than planned. The final phase tracker's checkpoints move from 6 / 12 / 15 / 18 Dec to **6 / 9 / 11 / 13 Dec**: Checkpoint 1 stays Sun 6 Dec, Checkpoint 2 (ablations, robustness, shifted set, face check, explainability, Pareto) is now Wed 9 Dec, Checkpoint 3 (model card, report draft) Fri 11 Dec, Final (report pass, viva prep, submit) Sun 13 Dec. Task list, owners and order are unchanged.
+
+**Alternatives.** Drop tasks to keep the old spacing, or keep the old checkpoints and squeeze everything into the last days. We kept all 15 tasks and spread the cut evenly so dependencies (After #) still line up; the optional event-grouping add-on (task 15) is the first to drop if time runs out.
+
+**What it gives us.** One schedule that matches the real deadline. Updated: the tracker sheet, README, roadmap (1.5), CHANGELOG, phone-set protocol (1.1), event-grouping design. Older entries that say "12 Dec checkpoint" (D22 and others) are kept as written; that checkpoint is now 9 Dec.
+
+---
+
 ## D27 · Baseline seed 0 replaced by a 4-epoch rerun: all 3 baseline seeds now use the same recipe (5 Dec 2026)
 
 **What.** Seed 0 of the EfficientNet-B0 baseline was a 10-epoch run (D9), while seeds 1 and 2 ran for 4 epochs. Qurat reran seed 0 at 4 epochs (`20261204_effb0_s0e4`, Kaggle, commit d69caa5, best epoch 0). hamza approved swapping it in (5 Dec). The checkpoint, log, preds and eval files are in `results/baseline_effb0/20261204_effb0_s0e4/`. The old 10-epoch seed 0 stays in the repo and the results sheet, marked as superseded.
