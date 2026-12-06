@@ -150,6 +150,22 @@ Reading:
 - 2 seeds (0 + 2, 10.6M): val hi 0.782, test hi 0.775.
 - **Verdict:** a real but small gain. It is below hamza's bar for doubling the parameters (+2 points val hi), and it breaks the <10M budget. It goes in the paper as an ensemble row, and the app keeps the single seed 0 model.
 
+**MobileCLIP2-S0 + two-teacher feature KD (6 Dec, hamza's ask; Kaggle `keepr-mc2kd` at d4c4c70, seed 1, 2.5 h after a 3 h queue).** Same recipe as the EffB0 student (stage 1 KD lr 1e-4, then the pair stage at lr 5e-5, `data.norm=unit`, flip TTA). Files are in `results/r3c/`.
+
+| Run | params | val all | **val hi** | test all | **test hi** | ECE raw → T (T) | acc@80 (test) | best epoch |
+|---|---|---|---|---|---|---|---|---|
+| **MobileCLIP2-S0 + KD, seed 1** | 11.4M | 0.698 | **0.791** | 0.694 | **0.783** | 0.080 → 0.068 (1.17) | 0.716 | 0 |
+| EffB0 + KD, seed 1 (same seed) | 5.3M | 0.688 | 0.766 | 0.660 | 0.766 | 0.074 → 0.077 | 0.664 | 0 |
+| EffB0 + KD, 3-seed mean (locked) | 5.3M | 0.694 | 0.774 | 0.657 | 0.760 | 0.071 → 0.066 | 0.687 | — |
+| MobileCLIP2-S0 frozen + linear (probe) | 11.4M | 0.680 | 0.763 | 0.692 | 0.796 | — | — | — |
+| MobileCLIP2-S0 fine-tuned, no KD (r3a) | 11.4M | 0.664 | 0.737 | 0.689 | 0.779 | 0.101 → 0.077 | 0.718 | 2 |
+
+- Against hamza's switch bar (val hi ≥ 0.794, i.e. +2 points over EffB0 for about 2× the parameters): **0.791 is just below the bar, so EffB0 stays.** The gain is +1.7 val hi and +2.3 test hi over the EffB0 mean (+2.5 / +1.7 against EffB0 on the same seed). It's one seed; the EffB0 seed spread is ±0.007.
+- KD helps MobileCLIP2 as well: +5.4 val hi over plain fine-tuning (0.737) and +2.8 over the frozen probe. This supports the paper's claim that feature KD from CLIP-L + SigLIP2 transfers across student architectures.
+- Abstention works better on this student: acc@80 is 0.716 against 0.694 at full coverage (+2.2 points), versus +3.0 for the EffB0 mean.
+- Overfits after epoch 0 like every other pair stage (val loss 0.585 → 0.762 by epoch 3).
+- Paper: reported as the accuracy-vs-size row (Pareto point above the <10M student). Confirming it would take 2 more seeds (~5 GPU h); not run unless hamza asks.
+
 **Export (5 Dec, laptop CPU, main at cf10f32).** `python -m keepr.export` on seed 0 best.pt wrote `app/public/models/` (git-ignored). FP32 is 16.0 MB with max |Δ| 3e-6 vs PyTorch. **INT8 weights-only is 4.3 MB with max |Δ| 0.014 logits; this is the file to ship.** INT8 dynamic is broken (scores off by ~3); don't use it. T = 0.781, ImageNet mean/std, 224 px. The app scores one view per photo (no flip TTA), so expect up to ~0.01 below the TTA numbers above. App unit tests pass 7/7 with the new files. Test-pair accuracy of the ONNX files was not re-measured, because the images are not on the laptop.
 
 ---
