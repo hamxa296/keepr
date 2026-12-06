@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D29 · Requirements spec as a ranked target table; macro F1/recall as a side-bias check; reproducibility via a Kaggle re-eval (6 Dec 2026)
+
+**What.** Tracker tasks #2 and #3 (Checkpoint 1). (a) `docs/requirements.md`: 6 stakeholders, 10 ranked targets (R1–R10) each tied to a metric in `results/`, and the mapping of macro recall / macro F1 to the pairwise task. Each pair is two classes (A better / B better); `keepr.evaluate` now writes `macro_f1_*` and `macro_recall_*` to every `metrics.json`. "Not sure" is reported separately as coverage versus accuracy. (b) Reproducibility: `notebooks/runs/repro` is a fresh-clone Kaggle kernel. It reruns the locked checkpoint's predictions (`train.py --predict-from`, `train.feat_kd=null` so no teacher weights are downloaded), re-evaluates, and compares against the locked `metrics.json` with `scripts/repro_check.py` (tolerance ±0.005). It also saves `pip freeze`; `requirements.txt` is pinned from that freeze, so the pins are the environment that produced the numbers.
+
+**Alternatives.** Spec: a full IEEE-830 SRS (too long for its value here) or user stories (no measurable targets). Macro metrics: report them as the headline, or skip them. Neither works: the headline must stay high-agreement accuracy for comparability with Phototriage papers, and the brief asks for them. Repro: Docker or conda env files (heavy on Kaggle and the laptop), or a laptop CPU re-eval. The laptop has no Phototriage images, and GPU/AMP numerics match the original run better.
+
+**Results.** Locked model (EffB0 two-teacher KD s0), test high-agreement: accuracy 0.745, macro F1 0.745, macro recall 0.745. Test all pairs: 0.644 / 0.644 / 0.645. Val gaps are at most 0.003. So the student shows no position bias, even though the Qwen teacher had one. Misses recorded in the spec: H1 ratio 0.94 versus the 0.95 target (R6); R7 and R8 pending. The abstain threshold (0.6) is still provisional.
+
+**What it gives us.** Targets the report's evaluation section can be checked against, an answer to "why macro F1 on a pairwise task", and a one-command proof that the headline numbers regenerate.
+
+---
+
 ## D28 · AI341 deadline moved from 18 Dec to 13 Dec 2026; checkpoints compressed (6 Dec 2026)
 
 **What.** The final submission is now due **Sun 13 Dec 2026** (hamza, 6 Dec), five days earlier than planned. The final phase tracker's checkpoints move from 6 / 12 / 15 / 18 Dec to **6 / 9 / 11 / 13 Dec**: Checkpoint 1 stays Sun 6 Dec, Checkpoint 2 (ablations, robustness, shifted set, face check, explainability, Pareto) is now Wed 9 Dec, Checkpoint 3 (model card, report draft) Fri 11 Dec, Final (report pass, viva prep, submit) Sun 13 Dec. Task list, owners and order are unchanged.

@@ -76,6 +76,20 @@ def fit_temperature(p_val, y_val) -> float:
     return float(np.exp(res.x))
 
 
+def macro_f1_recall(pred: np.ndarray, y: np.ndarray) -> tuple[float, float]:
+    """Macro F1 and macro recall over the two pair classes (A better / B better), see docs/requirements.md."""
+    f1s, recs = [], []
+    for c in (0, 1):
+        tp = int(((pred == c) & (y == c)).sum())
+        fp = int(((pred == c) & (y != c)).sum())
+        fn = int(((pred != c) & (y == c)).sum())
+        prec = tp / (tp + fp) if tp + fp else 0.0
+        rec = tp / (tp + fn) if tp + fn else 0.0
+        f1s.append(2 * prec * rec / (prec + rec) if prec + rec else 0.0)
+        recs.append(rec)
+    return float(np.mean(f1s)), float(np.mean(recs))
+
+
 def metrics(df: pd.DataFrame, n_bins: int = 15, agreement: float = 0.7) -> dict:
     p, y = df["p_a"].to_numpy(float), df["label"].to_numpy(int)
     v = df["vote_frac"].to_numpy(float)
@@ -88,6 +102,10 @@ def metrics(df: pd.DataFrame, n_bins: int = 15, agreement: float = 0.7) -> dict:
         "n_high_agreement": int(hi.sum()),
         "accuracy_high_agreement": float((pred[hi] == y[hi]).mean()) if hi.any() else None,
         "accuracy_all": float((pred == y).mean()),
+        "macro_f1_all": macro_f1_recall(pred, y)[0],
+        "macro_recall_all": macro_f1_recall(pred, y)[1],
+        "macro_f1_high_agreement": macro_f1_recall(pred[hi], y[hi])[0] if hi.any() else None,
+        "macro_recall_high_agreement": macro_f1_recall(pred[hi], y[hi])[1] if hi.any() else None,
         "ece": e,
         "nll": nll(p, y),
         "brier": float(np.mean((p - y) ** 2)),
