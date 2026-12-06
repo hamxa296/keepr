@@ -21,7 +21,24 @@ const REMOTE_MODEL =
 /** faces: sharp faces checked; closed: of those, eyes closed; blurry: faces skipped as too blurred */
 export type Eyes = { faces: number; closed: number; blurry: number };
 
+/** MediaPipe's wasm prints its INFO/WARNING log lines through console.error, which the Next.js dev
+ * overlay counts as "Issues". Drop only those lines; real errors still go through. */
+function quietMediaPipeLogs() {
+  const w = window as unknown as { __keeprQuiet?: boolean };
+  if (w.__keeprQuiet) return;
+  w.__keeprQuiet = true;
+  for (const level of ["error", "warn", "info", "log"] as const) {
+    const orig = console[level].bind(console);
+    console[level] = (...args: unknown[]) => {
+      const first = typeof args[0] === "string" ? args[0] : "";
+      if (/^(INFO: |WARNING: |[IWE]\d{4} \d{2}:\d{2}:\d{2})/.test(first) && !/^E\d{4}/.test(first)) return;
+      orig(...args);
+    };
+  }
+}
+
 export async function createEyeChecker(): Promise<FaceLandmarker> {
+  quietMediaPipeLogs();
   const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
   const fileset = await FilesetResolver.forVisionTasks("/mediapipe");
   const local = await fetch(LOCAL_MODEL, { method: "HEAD" }).then((r) => r.ok).catch(() => false);

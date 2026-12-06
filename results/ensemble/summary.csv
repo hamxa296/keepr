@@ -1,0 +1,10 @@
+model,params_m,val_all,val_hi,test_all,test_hi,note
+EffB0 two-teacher KD seed 0 (locked),5.3,0.6996,0.7788,0.6439,0.7474,single model
+EffB0 two-teacher KD seed 1,5.3,0.6881,0.7664,0.6605,0.7682,single model
+EffB0 two-teacher KD seed 2,5.3,0.6952,0.7757,0.6667,0.7716,single model
+EffB0 SigLIP-only KD seed 1,5.3,0.6758,0.7523,0.6563,0.7509,single model
+Ensemble: two-teacher seeds 0+2,10.6,0.7040,0.7819,0.6542,0.7751,mean of logits
+Ensemble: two-teacher seeds 0+1+2,15.9,0.7040,0.7819,0.6501,0.7716,mean of logits
+Ensemble: two-teacher seeds 0+1+2 + SigLIP-only,21.2,0.6996,0.7835,0.6667,0.7820,mean of logits
+Ensemble: seed 0 + SigLIP-only,10.6,0.7004,0.7773,0.6563,0.7612,mean of logits
+Ensemble: two-teacher 3 seeds + MobileCLIP2-S0 FT (reference),27.3,0.6916,0.7773,0.6915,0.7855,mean of logits

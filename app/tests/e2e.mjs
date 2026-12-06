@@ -23,7 +23,7 @@ await page.getByText("Model ready").waitFor({ timeout: 60_000 });
 await page.screenshot({ path: `${out}/home.png` });
 
 const t0 = Date.now();
-await page.getByRole("button", { name: "Try sample photos" }).click();
+await page.getByRole("button", { name: /Try sample photos/ }).click();
 await page.getByTestId("summary").waitFor({ timeout: 180_000 });
 const secs = (Date.now() - t0) / 1000;
 const summary = (await page.getByTestId("summary").textContent()).replace(/\s+/g, " ");
@@ -82,7 +82,7 @@ const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, 
 const p2 = await phone.newPage();
 await p2.goto(base);
 await p2.getByText("Model ready").waitFor({ timeout: 60_000 });
-await p2.getByRole("button", { name: "Try sample photos" }).click();
+await p2.getByRole("button", { name: /Try sample photos/ }).click();
 await p2.getByTestId("summary").waitFor({ timeout: 180_000 });
 await p2.screenshot({ path: `${out}/review_phone.png` });
 

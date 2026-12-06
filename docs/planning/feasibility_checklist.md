@@ -170,7 +170,7 @@ No dependency on the VLM teacher, and almost no hand labelling.
 | Student ÷ CLIP accuracy | ≥ 0.95 is on track for H1 | Not a switch: shrink the H1 claim | 0.99 on val (0.663 / 0.670), **0.91 on test high-agreement** (0.730 / 0.806) | **Miss** on the H1 test set |
 | VLM teacher (bonus) | ≥ 60% on order-consistent pairs | Not a switch: drop the teacher | Qwen2.5-VL-7B: 0.892 on order-consistent val pairs, but only 7.3% of pairs are order-consistent; it picks the photo shown **second** 96% of the time (D15). Distillation seed 0: val 0.663, no gain (D14) | Gate passes on paper; **teacher not useful as is** |
 
-Numbers come from `results/results_sheet.csv`, `results/feat_heads/summary.csv` and `results/figures/scorecard_numbers.json` (filled Sat 5 Dec 2026). ECE is on test pairs with 15 bins; T is fit on each seed's val predictions (D7). Seed 0 of the baseline trained for 10 epochs (best at epoch 1), seeds 1–2 for 4 (D9).
+Numbers come from `results/results_sheet.csv`, `results/feat_heads/summary.csv` and `results/figures/scorecard_numbers.json` (filled Sat 5 Dec 2026). ECE is on test pairs with 15 bins; T is fit on each seed's val predictions (D7). Seed 0 of the baseline trained for 10 epochs (best at epoch 1), seeds 1–2 for 4 (D9). *Update 5 Dec (D27): seed 0 was rerun at 4 epochs; the 3-seed baseline is now val hi 0.712, test hi 0.714 ± 0.019.*
 
 **Plots** (made by `scripts/scorecard_plots.py` from the 3 baseline seeds' prediction CSVs in the `keepr-preds` Kaggle dataset):
 - [`results/figures/scorecard_reliability.png`](../../results/figures/scorecard_reliability.png): reliability diagram before and after temperature scaling. Before, the model is over-confident (bars below the diagonal at high confidence); after, the bars sit on the diagonal.

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import type { InferenceSession } from "onnxruntime-web";
@@ -167,7 +168,7 @@ export default function Home() {
 
   return (
     <main
-      className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 sm:py-12"
+      className="mx-auto w-full max-w-6xl flex-1 px-5 pb-16 sm:px-8"
       onDragOver={(e) => {
         e.preventDefault();
         if (canPick) setDragging(true);
@@ -181,70 +182,110 @@ export default function Home() {
         if (canPick) start(await filesFromDrop(e.dataTransfer));
       }}
     >
-      <header className="flex items-center justify-between gap-4">
-        <Link href="/" onClick={reset} className="text-2xl font-semibold tracking-tight">
-          Keepr
+      <header className="flex h-16 items-center justify-between gap-4">
+        <Link href="/" onClick={reset} aria-label="Keepr home">
+          <Logo />
         </Link>
-        <nav className="flex items-center gap-5 text-sm text-muted">
-          <Link href="/lab" className="hover:text-foreground">
+        <nav className="flex items-center gap-1 text-sm">
+          <span className="mr-2 hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted sm:inline-flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> On-device · nothing uploaded
+          </span>
+          <Link href="/lab" className="btn-ghost h-9 px-3">
             Lab
           </Link>
         </nav>
       </header>
 
       {(stage === "loading" || stage === "ready" || stage === "error") && (
-        <section className="mt-10 sm:mt-16">
-          <h1 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">
-            Keep the best shot of every burst.
-          </h1>
-          <p className="mt-4 max-w-xl text-lg text-muted">
-            Drop in a camera roll. Keepr groups near-identical shots, picks the one people would most likely keep,
-            and says <em>Not sure</em> when the top two are too close to call. It all runs in your browser, so your
-            photos never leave this device.
-          </p>
-          <div
-            className={`mt-10 flex flex-col items-center justify-center gap-5 rounded-3xl border-2 border-dashed px-6 py-14 text-center transition-colors ${dragging ? "border-accent bg-accent/5" : "border-line"}`}
-          >
-            <p className="text-lg font-medium">Drop photos or a folder here</p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <label className={`btn cursor-pointer ${stage !== "ready" ? "pointer-events-none opacity-50" : ""}`}>
-                Choose photos
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  data-testid="pick-photos"
-                  onChange={(e) => start(Array.from(e.target.files ?? []))}
-                />
-              </label>
-              <label
-                className={`cursor-pointer rounded-full border border-line px-5 py-2.5 text-sm font-medium hover:border-foreground/30 ${stage !== "ready" ? "pointer-events-none opacity-50" : ""}`}
-              >
-                Choose a folder
-                <input
-                  type="file"
-                  hidden
-                  multiple
-                  {...{ webkitdirectory: "" }}
-                  onChange={(e) => start(Array.from(e.target.files ?? []))}
-                />
-              </label>
-              <button
-                onClick={trySamples}
-                disabled={stage !== "ready"}
-                className="px-3 py-2.5 text-sm font-medium text-accent underline-offset-4 hover:underline disabled:opacity-50"
-              >
-                Try sample photos
-              </button>
-            </div>
-            <p role="status" className="text-sm text-muted">
-              {stage === "loading" && "Loading the model (4 MB, once)…"}
-              {stage === "ready" &&
-                `Model ready${meta ? `: ${meta.run}` : ""}. JPEG, PNG and WebP work everywhere; HEIC only where your browser opens it.`}
-              {stage === "error" && <span className="text-foreground">{error}</span>}
+        <section className="grid items-center gap-12 pt-10 pb-6 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pt-20">
+          <div>
+            <p className="text-sm font-medium tracking-wide text-accent uppercase">Burst photo culling</p>
+            <h1 className="mt-4 text-[2.6rem] leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl">
+              Keep the best shot of every burst.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
+              Drop in a camera roll. Keepr groups near-identical shots, picks the one people would most likely keep,
+              and says <span className="text-foreground">Not sure</span> when the top two are too close to call.
             </p>
+
+            <div
+              data-testid="dropzone"
+              className={`mt-10 rounded-3xl border-2 border-dashed p-6 transition-colors sm:p-8 ${dragging ? "border-accent bg-accent/10" : "border-line bg-surface"}`}
+            >
+              <div className="flex items-center gap-4">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-surface-2 text-accent">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                  </svg>
+                </span>
+                <div>
+                  <p className="font-medium">Drop photos or a whole folder</p>
+                  <p className="text-sm text-muted">JPEG, PNG, WebP. HEIC where your browser can open it.</p>
+                </div>
+              </div>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <label className={`btn ${stage !== "ready" ? "pointer-events-none opacity-40" : ""}`}>
+                  Choose photos
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    hidden
+                    data-testid="pick-photos"
+                    onChange={(e) => start(Array.from(e.target.files ?? []))}
+                  />
+                </label>
+                <label className={`btn-secondary ${stage !== "ready" ? "pointer-events-none opacity-40" : ""}`}>
+                  Choose a folder
+                  <input
+                    type="file"
+                    hidden
+                    multiple
+                    {...{ webkitdirectory: "" }}
+                    onChange={(e) => start(Array.from(e.target.files ?? []))}
+                  />
+                </label>
+              </div>
+              <p className="mt-4 text-sm text-muted">
+                No photos handy?{" "}
+                <button
+                  onClick={trySamples}
+                  disabled={stage !== "ready"}
+                  className="cursor-pointer font-medium text-accent underline-offset-4 hover:underline disabled:opacity-40"
+                >
+                  Try sample photos →
+                </button>
+              </p>
+              <p role="status" className="mt-5 flex items-center gap-2 text-xs text-muted">
+                <span
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${stage === "ready" ? "bg-emerald-400" : stage === "error" ? "bg-red-400" : "animate-pulse bg-accent"}`}
+                />
+                {stage === "loading" && "Loading the model (4 MB, once)…"}
+                {stage === "ready" && <span>Model ready{meta ? <> · <span className="font-mono">{meta.run}</span></> : ""}</span>}
+                {stage === "error" && <span className="text-foreground">{error}</span>}
+              </p>
+            </div>
           </div>
+
+          <BurstPreview />
+        </section>
+      )}
+
+      {(stage === "loading" || stage === "ready" || stage === "error") && (
+        <section className="grid gap-4 border-t border-line pt-10 pb-4 sm:grid-cols-3">
+          {[
+            ["Group", "Near-identical shots are grouped into bursts. A slider sets how strict."],
+            ["Pick", "A 4 MB model trained on people's choices picks the keeper, with an honest confidence."],
+            ["Keep", "Tap to keep or skip, then download the keepers as one zip. Closed eyes get flagged."],
+          ].map(([t, d], i) => (
+            <div key={t} className="flex gap-4">
+              <span className="font-mono text-sm text-accent">0{i + 1}</span>
+              <div>
+                <h2 className="font-medium">{t}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted">{d}</p>
+              </div>
+            </div>
+          ))}
         </section>
       )}
 
@@ -262,7 +303,7 @@ export default function Home() {
           <p className="mt-3 text-sm tabular-nums text-muted">
             {progress.ms > 0 ? `${progress.ms.toFixed(0)} ms per photo, on this device` : "Starting…"}
           </p>
-          <button onClick={reset} className="mt-6 text-sm text-muted underline-offset-4 hover:underline">
+          <button onClick={reset} className="btn-ghost mt-6">
             Cancel
           </button>
         </section>
@@ -294,7 +335,7 @@ export default function Home() {
               <button onClick={downloadZip} disabled={!keepSet.size || zipping} className="btn">
                 {zipping ? "Zipping…" : `Download ${keepSet.size} kept`}
               </button>
-              <button onClick={reset} className="text-sm text-muted underline-offset-4 hover:underline">
+              <button onClick={reset} className="btn-ghost px-3">
                 Start over
               </button>
             </div>
@@ -350,7 +391,7 @@ function BurstCard({
   const openAlt = ranked.findIndex((r) => r.eyes && r.eyes.faces > 0 && r.eyes.closed === 0);
   const topClosed = ranked.length > 1 && closed(ranked[0]) && openAlt > 0;
   return (
-    <article className="card p-4" data-testid="burst">
+    <article className="card p-4 sm:p-5" data-testid="burst">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">
           {verdict === "single" ? "Single photo" : `${ranked.length} photos`}
@@ -389,7 +430,7 @@ function BurstCard({
                 />
                 {badge && (
                   <span
-                    className={`absolute left-2 top-2 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm ${badge === "Best" ? "bg-accent text-white" : "bg-surface text-foreground"}`}
+                    className={`absolute left-2 top-2 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm ${badge === "Best" ? "bg-accent text-accent-ink" : "bg-surface text-foreground"}`}
                   >
                     {badge}
                   </span>
@@ -401,7 +442,7 @@ function BurstCard({
                 )}
                 <span
                   aria-hidden
-                  className={`absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-xs font-bold shadow-sm ${kept ? "bg-accent text-white" : "bg-surface/90 text-muted"}`}
+                  className={`absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-xs font-bold shadow-sm ${kept ? "bg-accent text-accent-ink" : "bg-surface/90 text-muted"}`}
                 >
                   {kept ? "✓" : ""}
                 </span>
@@ -414,5 +455,42 @@ function BurstCard({
         })}
       </ul>
     </article>
+  );
+}
+
+/** Hero visual: a fanned burst of the sample photos with the keeper on top. Purely decorative. */
+function BurstPreview() {
+  const shots = [
+    { src: "/demo/coffee_3.jpg", r: -9, x: -34, y: 18 },
+    { src: "/demo/coffee_2.jpg", r: -3, x: -12, y: 6 },
+    { src: "/demo/coffee_5.jpg", r: 5, x: 14, y: 10 },
+  ];
+  return (
+    <div aria-hidden className="relative mx-auto hidden aspect-[5/4] w-full max-w-lg select-none lg:block">
+      <div className="absolute inset-6 rounded-[2.5rem] bg-accent/10 blur-3xl" />
+      {shots.map((s) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={s.src}
+          src={s.src}
+          alt=""
+          className="absolute inset-x-10 top-10 aspect-[4/3] w-[78%] rounded-2xl border border-line object-cover opacity-60 shadow-2xl grayscale-[35%]"
+          style={{ transform: `translate(${s.x}px, ${s.y}px) rotate(${s.r}deg)` }}
+        />
+      ))}
+      <div
+        className="absolute inset-x-10 top-10 w-[78%] overflow-hidden rounded-2xl border-2 border-accent shadow-2xl"
+        style={{ transform: "translate(40px, 34px) rotate(2deg)" }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/demo/coffee_1.jpg" alt="" className="aspect-[4/3] w-full object-cover" />
+        <span className="absolute top-3 left-3 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-ink">Best</span>
+        <span className="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-full bg-accent text-sm font-bold text-accent-ink">✓</span>
+      </div>
+      <div className="absolute right-0 bottom-2 rounded-2xl border border-line bg-surface/95 px-4 py-3 text-sm shadow-xl backdrop-blur">
+        <p className="font-medium">5 shots → 1 keeper</p>
+        <p className="text-xs text-muted">64% sure it beats the runner-up</p>
+      </div>
+    </div>
   );
 }
