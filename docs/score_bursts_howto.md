@@ -25,10 +25,20 @@ python scripts/group_bursts.py --src <photos> --dst <root>
 Download the final checkpoint from the private Kaggle dataset `hamxa296/keepr-final-ckpt`
 (ask hamza for access), e.g. `python -m kaggle datasets download hamxa296/keepr-final-ckpt -p kout_final --unzip`.
 
-## 3. Score
+## 3. Optional: dev set and blend tuning
 
 ```
-pip install -r requirements.txt
+python scripts/prelabel_dev.py --src <photos> --dst <dev root> --exclude <test root> --ckpt <best.pt>
+python scripts/tune_fusion.py --dev <dev root> --test <test root> --ckpt <best.pt>
+```
+
+Tune only on the dev set. Face-check accuracy:
+`python -m keepr.face_check score --labels results/face_labels/face_labels.csv --check results/face_check/face_check.csv`
+
+## 4. Score
+
+```
+pip install -r requirements.txt opencv-python open_clip_torch
 python scripts/score_bursts.py --root <root> --ckpt kout_final/<run>_best.pt --out my_scores.json
 ```
 
