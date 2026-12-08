@@ -1,0 +1,36 @@
+# Scoring your own bursts (private shifted test)
+
+Photos never leave your machine and never go into git; only the aggregate scores do.
+
+## 1. Folder format
+
+```
+<root>/
+  burst_01/            IMG_1.jpg  BEST_IMG_2.jpg  IMG_3.jpg
+  burst_02_candid/     ...        (_candid suffix = candid / unposed burst, reported separately)
+```
+
+- One folder per burst, 2+ shots of the same moment.
+- Rename the shot(s) you would keep to `BEST_<name>`. Several `BEST_` files = all acceptable (tie).
+- The model is right if its top pick is any `BEST_` file.
+
+To make the folders from a camera roll (copies, originals untouched):
+
+```
+python scripts/group_bursts.py --src <photos> --dst <root>
+```
+
+## 2. Checkpoint
+
+Download the final checkpoint from the private Kaggle dataset `hamxa296/keepr-final-ckpt`
+(ask hamza for access), e.g. `python -m kaggle datasets download hamxa296/keepr-final-ckpt -p kout_final --unzip`.
+
+## 3. Score
+
+```
+pip install -r requirements.txt
+python scripts/score_bursts.py --root <root> --ckpt kout_final/<run>_best.pt --out my_scores.json
+```
+
+Prints top-1 match (vs chance) and pairwise accuracy (BEST_ shot vs each other shot), for all,
+posed and candid bursts. Send `my_scores.json` back, not the photos.
