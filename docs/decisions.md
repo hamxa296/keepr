@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D30 · Face-head pseudo-labels checked against 200 hand labels; first shifted-burst scores (8 Dec 2026)
+
+**What.** hamza hand-labelled 200 Phototriage face crops (`results/face_check/face_check.csv`, 6 not-a-face removed, n=194). `python -m keepr.face_check score` vs the pseudo-labels: eyes_open acc 0.763 (balanced 0.724), smile 0.789 (0.831), gaze_camera 0.680 (0.710), sharp 0.680 (0.590); occluded human rate 0.22. Separately, the final EffB0 checkpoint scored on 30 private wedding bursts (labelled on the laptop, photos never leave it, `scripts/score_bursts.py`): top-1 11/30 (chance ~0.27), posed 9/22, candid 2/8, pairwise 0.551. A dev-tuned ranker+sharpness blend did not help (10/30). hamza judged the wedding set too uniform (most shots good, near-ties), so it is a preliminary check only; gallery bursts with real misses replace it.
+
+**Alternatives.** Trust the pseudo-labels without a check, or report only the wedding-set numbers.
+
+**Why.** The brief needs a measured face-head accuracy, and near-tie bursts make top-1 scoring noisy.
+
+**What it gives us.** Eyes/smile are usable as fusion cues (~0.76–0.79); the sharpness pseudo-label is weak (balanced 0.59) and should get low weight or be re-derived.
+
+---
+
 ## D29 · Requirements spec as a ranked target table; macro F1/recall as a side-bias check; reproducibility via a Kaggle re-eval (6 Dec 2026)
 
 **What.** Tracker tasks #2 and #3 (Checkpoint 1). (a) `docs/requirements.md`: 6 stakeholders, 10 ranked targets (R1–R10) each tied to a metric in `results/`, and the mapping of macro recall / macro F1 to the pairwise task. Each pair is two classes (A better / B better); `keepr.evaluate` now writes `macro_f1_*` and `macro_recall_*` to every `metrics.json`. "Not sure" is reported separately as coverage versus accuracy. (b) Reproducibility: `notebooks/runs/repro` is a fresh-clone Kaggle kernel. It reruns the locked checkpoint's predictions (`train.py --predict-from`, `train.feat_kd=null` so no teacher weights are downloaded), re-evaluates, and compares against the locked `metrics.json` with `scripts/repro_check.py` (tolerance ±0.005). It also saves `pip freeze`; `requirements.txt` is pinned from that freeze, so the pins are the environment that produced the numbers.
