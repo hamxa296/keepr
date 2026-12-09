@@ -4,7 +4,10 @@ phone/wedding photos are test only. Runs on CPU from the 256-px copy (python -m 
 
   python scripts/adapt_phototriage.py --ckpt kout_final/<run>_best.pt --root <phototriage-256> \
       --pairs data/processed/pairs_256.csv --out <dir> [--steps 1500 --eval-every 500]
-Selection: best val all-pairs accuracy (D22 rule); val and test hi-agree reported.
+Selection (fixed before looking at any phone-photo result): at every eval, val_syn = accuracy of
+clean-over-damaged on a fixed set of Phototriage VAL photos (all damage kinds, fixed seeds). The chosen
+step maximises val_syn among steps whose val all-pairs accuracy is within --margin (1 pt) of step 0
+(non-inferiority on Phototriage); step 0 = the locked model. best.pt and last.pt are always written.
 """
 import argparse, json, random, sys, time
 from pathlib import Path
@@ -53,6 +56,20 @@ def scores(m, root, paths, nz, cache):
     return s
 
 
+@torch.no_grad()
+def val_syn(m, root, imgs, nz, cache):
+    from adapt_bursts import SYN_KINDS
+    dev = next(m.parameters()).device; tf = T.Compose([T.Resize(224), T.CenterCrop(224), T.ToTensor(), nz]); hit = []
+    for k in SYN_KINDS:
+        xa, xb = [], []
+        for i, p in enumerate(imgs):
+            im = load(root, p, cache); xa.append(tf(im)); xb.append(tf(degrade(im, random.Random(1000 * i + len(k)), [k])))
+        for j in range(0, len(xa), 64):
+            a = torch.stack(xa[j:j + 64]).to(dev); b = torch.stack(xb[j:j + 64]).to(dev)
+            hit += ((m.scorer(a) + m.scorer(torch.flip(a, [-1]))) > (m.scorer(b) + m.scorer(torch.flip(b, [-1])))).tolist()
+    return round(float(np.mean(hit)), 4)
+
+
 def acc(df, s):
     c = (np.array([s[a] - s[b] for a, b in zip(df.img_a, df.img_b)]) > 0) == df.label.to_numpy().astype(bool)
     hi = ((df.vote_frac > 0.7) | (df.vote_frac < 0.3)).to_numpy()
@@ -66,6 +83,7 @@ def main():
     ap.add_argument("--batch", type=int, default=16, help="Phototriage pairs per step (+ the same number of synthetic pairs)")
     ap.add_argument("--syn-ratio", type=float, default=1.0); ap.add_argument("--syn-kinds", nargs="+", default=None)
     ap.add_argument("--lr", type=float, default=2e-5); ap.add_argument("--l2sp", type=float, default=1e-2)
+    ap.add_argument("--margin", type=float, default=0.01); ap.add_argument("--syn-val-n", type=int, default=300)
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--threads", type=int, default=12)
     a = ap.parse_args(); torch.set_num_threads(a.threads); torch.manual_seed(a.seed); rng = random.Random(a.seed)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -77,13 +95,20 @@ def main():
     tr, va, te = (pairs[pairs.split == s].reset_index(drop=True) for s in ("train", "val", "test"))
     tr_imgs = sorted(set(tr.img_a) | set(tr.img_b)); cache = {}
     eval_paths = sorted(set(va.img_a) | set(va.img_b) | set(te.img_a) | set(te.img_b))
+    syn_imgs = random.Random(123).sample(sorted(set(va.img_a) | set(va.img_b)), a.syn_val_n)
 
     def evaluate(step):
         m.eval(); s = scores(m, a.root, eval_paths, nz, cache)
-        r = dict(step=step, val_all=acc(va, s)[0], val_hi=acc(va, s)[1], test_all=acc(te, s)[0], test_hi=acc(te, s)[1])
+        r = dict(step=step, val_all=acc(va, s)[0], val_hi=acc(va, s)[1], test_all=acc(te, s)[0], test_hi=acc(te, s)[1],
+                 val_syn=val_syn(m, a.root, syn_imgs, nz, cache))
         print(json.dumps(r), flush=True); return r
 
-    hist = [evaluate(0)]; best = hist[0]
+    def save(path, step):
+        torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()}, "epoch": step, "val_acc": hist[-1]["val_all"], "cfg": cfg,
+                    "adapt": {"from": Path(a.ckpt).name, "recipe": "phototriage+synthetic", **{k: v for k, v in vars(a).items() if k not in ("root", "pairs", "out")}}},
+                   out / path)
+
+    hist = [evaluate(0)]; best = hist[0]; floor = hist[0]["val_all"] - a.margin
     opt = torch.optim.AdamW(m.parameters(), lr=a.lr, weight_decay=0)
     order = list(range(len(tr))); rng.shuffle(order); pos = 0; t0 = time.time()
     for step in range(1, a.steps + 1):
@@ -110,11 +135,11 @@ def main():
         if step % 50 == 0: print(f"step {step} loss {float(loss):.3f} {time.time() - t0:.0f}s", flush=True)
         if step % a.eval_every == 0 or step == a.steps:
             r = evaluate(step); hist.append(r)
-            if r["val_all"] > best["val_all"]:
-                best = r
-                torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()}, "epoch": step, "val_acc": r["val_all"], "cfg": cfg,
-                            "adapt": {"from": Path(a.ckpt).name, "recipe": "phototriage+synthetic", **{k: v for k, v in vars(a).items() if k not in ("root", "pairs", "out")}}},
-                           out / "best.pt")
+            if r["val_all"] >= floor and r["val_syn"] > best["val_syn"]:
+                best = r; save("best.pt", step)
+    save("last.pt", a.steps)
+    if best["step"] == 0:
+        torch.save({**ck, "epoch": 0}, out / "best.pt")
     (out / "result.json").write_text(json.dumps({"best": best, "history": hist}, indent=1))
     print("best", json.dumps(best))
 
