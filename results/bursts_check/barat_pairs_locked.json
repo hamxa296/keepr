@@ -1,0 +1,9 @@
+{
+ "ckpt": "20261205_effb0fkd_l14sig_s0_best.pt",
+ "clear_pairs": 46,
+ "clear_acc": 0.609,
+ "clear_committed": 0.13,
+ "clear_acc_when_committed": 0.667,
+ "ties": 358,
+ "ties_not_sure": 0.897
+}

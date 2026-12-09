@@ -4,6 +4,43 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D31 · Phone-burst failure was the test, not the model; fair burst test; in-domain synthetic-miss adaptation (9 Dec 2026)
+
+**Question.** The locked model (EffB0 two-teacher KD s0) scored at chance on the teammate's gallery bursts (top-1 7/30, pairwise 0.577) and on hamza's wedding bursts. hamza's hypothesis: Phototriage pairs differ in quality, while phone/wedding bursts are already clean (near-ties), so top-1 is the wrong test. Everything below runs on hamza's laptop; the wedding photos never leave it (features, labels and checkpoints trained on them stay in `%USERPROFILE%/keepr_private`, only aggregates are committed).
+
+**Diagnosis (`scripts/burst_diag.py`, `results/bursts_check/barat_diag.json`).** 34 wedding bursts with a clear pick (dev 11 + set 23), 129 photos:
+
+| Scorer | top-1 (chance 0.31) | pairwise |
+|---|---|---|
+| Locked student | 0.265 | 0.495 |
+| CLIP-L + SigLIP2 MLP head (Phototriage val all 0.736, the 0.833 hi-agree teacher) | 0.235 | 0.389 |
+| SigLIP2 head | 0.324 | 0.484 |
+| MobileCLIP2-S0 frozen | 0.294 | 0.484 |
+| Brightness / sharpness only | 0.324 / 0.294 | 0.474 / 0.463 |
+| Random | 0.294 | 0.505 |
+
+Every scorer, including the strongest teacher, is at chance, so the labels in these bursts are not predictable from photo quality: they are near-ties. Brightness is not the cause (the student's pick is the brightest shot in 21% of bursts vs a 32% base rate). Teacher distillation onto phone photos is therefore pointless.
+
+**hamza's pair labels (`scripts/label_pairs.py`, local page).** All 533 within-burst pairs of 362 unlabelled wedding bursts: 46 clear, 364 tie, 129 skipped. **87% of usable pairs are ties**, confirming the hypothesis. Locked model (`scripts/eval_pair_labels.py`, T = 0.781, app rule "Not sure" below 0.6): clear pairs 0.609 (n = 46, ±0.14), says "Not sure" on 89.7% of 358 ties. The fair scorer (`score_bursts.py` now takes `_allgood` bursts): "Not sure" on 18/19 all-good dev bursts.
+
+**Synthetic-miss test (`scripts/synthetic_misses.py`).** Known ground truth: each of 120 held-out wedding photos vs a damaged copy of itself. Locked model: motion blur 1.00, defocus 1.00, dark 1.00, **overexposed 0.53, noise 0.52**, JPEG q10 0.79, 12° tilt 0.86 (mean 0.81). So the model does catch real misses on phone photos; the D26 brightness bias and noise are its real gaps.
+
+**Decision: in-domain adaptation (`scripts/adapt_bursts.py`, laptop CPU, about 5 min/epoch).** Fine-tune the locked student on wedding photos only: hand clear pairs (BT target 1/0), ties (soft target 0.5, weight 0.5, to keep "Not sure"), and one synthetic clean-vs-damaged pair per train photo (RankIQA idea: a photo beats its own damaged copy; random damage type and strength). BatchNorm frozen, L2-SP anchor to the locked weights (1e-2), lr 2e-5, independent phone augmentation (JPEG 35–90, ±15% exposure). Split by burst: 25% of labelled bursts for val; the 34 BEST_ bursts and their 120 photos are test only.
+
+| | wedding bursts pairwise | clear val pairs (n=17) | ties "Not sure" (n=86) | synthetic mean | overexposed | noise | JPEG |
+|---|---|---|---|---|---|---|---|
+| Locked | 0.484 | 0.706 | 0.884 | 0.813 | 0.525 | 0.517 | 0.792 |
+| Run 1 (all damage types), epoch 3 | 0.526 | 0.588 | 0.767 | 1.000 | 1.000 | 1.000 | 1.000 |
+| Run 2 (**no noise / JPEG in training**), epoch 1 | 0.526 | 0.529 | 0.663 | 0.988 | 1.000 | **1.000** | **0.917** |
+
+Run 2 is the honesty check: damage types never seen in training still improve (noise 0.52 → 1.00, JPEG 0.79 → 0.92), so the gain is not just memorising the generator. Wedding-burst numbers stay at noise level (n = 34, near-ties), as expected. "Not sure" on ties drops because scores spread out; the temperature is re-fitted on Phototriage val before export. Phototriage val/test of run 1: Kaggle `keepr-adapt-eval` (pending).
+
+**Alternatives.** Teacher pseudo-labels on the 362 bursts (teacher at chance there); more hand labels (87% would be ties); MobileCLIP2 KD on wedding dev (same problem); face-aware fusion (eyes/smile 0.76–0.79 heads, but the wedding labels can't measure it).
+
+**What it gives us.** A test that can actually fail (known-answer damage), a measured fix for the D26 brightness bias, and a fair protocol for the teammate's single final rerun: mark all-good bursts, report pairwise and "Not sure" alongside top-1.
+
+---
+
 ## D30 · Face-head pseudo-labels checked against 200 hand labels; first shifted-burst scores (8 Dec 2026)
 
 **What.** hamza hand-labelled 200 Phototriage face crops (`results/face_check/face_check.csv`, 6 not-a-face removed, n=194). `python -m keepr.face_check score` vs the pseudo-labels: eyes_open acc 0.763 (balanced 0.724), smile 0.789 (0.831), gaze_camera 0.680 (0.710), sharp 0.680 (0.590); occluded human rate 0.22. Separately, the final EffB0 checkpoint scored on 30 private wedding bursts (labelled on the laptop, photos never leave it, `scripts/score_bursts.py`): top-1 11/30 (chance ~0.27), posed 9/22, candid 2/8, pairwise 0.551. A dev-tuned ranker+sharpness blend did not help (10/30). hamza judged the wedding set too uniform (most shots good, near-ties), so it is a preliminary check only; gallery bursts with real misses replace it.

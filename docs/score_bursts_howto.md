@@ -13,6 +13,9 @@ Photos never leave your machine and never go into git; only the aggregate scores
 - One folder per burst, 2+ shots of the same moment.
 - Rename the shot(s) you would keep to `BEST_<name>`. Several `BEST_` files = all acceptable (tie).
 - The model is right if its top pick is any `BEST_` file.
+- If every shot in a burst is fine (no shot you would delete), name the folder `burst_NN_allgood` instead
+  of marking a `BEST_`. These have no wrong answer; the scorer reports how often the model says "Not sure"
+  on them, and reports top-1 / pairwise only on bursts with a real loser.
 
 To make the folders from a camera roll (copies, originals untouched):
 

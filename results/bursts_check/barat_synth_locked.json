@@ -1,0 +1,12 @@
+{
+ "ckpt": "20261205_effb0fkd_l14sig_s0_best.pt",
+ "motion_blur": 1.0,
+ "defocus": 1.0,
+ "dark": 1.0,
+ "overexposed": 0.525,
+ "jpeg_q10": 0.792,
+ "noise": 0.517,
+ "tilted_crop": 0.858,
+ "mean": 0.813,
+ "photos": 120
+}

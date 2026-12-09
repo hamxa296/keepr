@@ -1,0 +1,262 @@
+{
+ "head_val_all": {
+  "teacher_l14+sig": 0.736,
+  "teacher_sig": 0.737,
+  "teacher_l14": 0.706,
+  "mobileclip2_frozen": 0.681
+ },
+ "n_images": 129,
+ "all": {
+  "student": {
+   "bursts": 34,
+   "top1": 0.265,
+   "chance": 0.308,
+   "pairwise": 0.495
+  },
+  "teacher_l14+sig": {
+   "bursts": 34,
+   "top1": 0.235,
+   "chance": 0.308,
+   "pairwise": 0.389
+  },
+  "teacher_sig": {
+   "bursts": 34,
+   "top1": 0.324,
+   "chance": 0.308,
+   "pairwise": 0.484
+  },
+  "teacher_l14": {
+   "bursts": 34,
+   "top1": 0.294,
+   "chance": 0.308,
+   "pairwise": 0.453
+  },
+  "mobileclip2_frozen": {
+   "bursts": 34,
+   "top1": 0.294,
+   "chance": 0.308,
+   "pairwise": 0.484
+  },
+  "brightness": {
+   "bursts": 34,
+   "top1": 0.324,
+   "chance": 0.308,
+   "pairwise": 0.474
+  },
+  "sharpness": {
+   "bursts": 34,
+   "top1": 0.294,
+   "chance": 0.308,
+   "pairwise": 0.463
+  },
+  "random": {
+   "bursts": 34,
+   "top1": 0.294,
+   "chance": 0.308,
+   "pairwise": 0.505
+  }
+ },
+ "Barat_dev": {
+  "student": {
+   "bursts": 11,
+   "top1": 0.091,
+   "chance": 0.394,
+   "pairwise": 0.273
+  },
+  "teacher_l14+sig": {
+   "bursts": 11,
+   "top1": 0.364,
+   "chance": 0.394,
+   "pairwise": 0.5
+  },
+  "teacher_sig": {
+   "bursts": 11,
+   "top1": 0.545,
+   "chance": 0.394,
+   "pairwise": 0.727
+  },
+  "teacher_l14": {
+   "bursts": 11,
+   "top1": 0.273,
+   "chance": 0.394,
+   "pairwise": 0.5
+  },
+  "mobileclip2_frozen": {
+   "bursts": 11,
+   "top1": 0.364,
+   "chance": 0.394,
+   "pairwise": 0.455
+  },
+  "brightness": {
+   "bursts": 11,
+   "top1": 0.364,
+   "chance": 0.394,
+   "pairwise": 0.455
+  },
+  "sharpness": {
+   "bursts": 11,
+   "top1": 0.545,
+   "chance": 0.394,
+   "pairwise": 0.682
+  },
+  "random": {
+   "bursts": 11,
+   "top1": 0.545,
+   "chance": 0.394,
+   "pairwise": 0.591
+  }
+ },
+ "Barat_bursts": {
+  "student": {
+   "bursts": 23,
+   "top1": 0.348,
+   "chance": 0.267,
+   "pairwise": 0.562
+  },
+  "teacher_l14+sig": {
+   "bursts": 23,
+   "top1": 0.174,
+   "chance": 0.267,
+   "pairwise": 0.356
+  },
+  "teacher_sig": {
+   "bursts": 23,
+   "top1": 0.217,
+   "chance": 0.267,
+   "pairwise": 0.411
+  },
+  "teacher_l14": {
+   "bursts": 23,
+   "top1": 0.304,
+   "chance": 0.267,
+   "pairwise": 0.438
+  },
+  "mobileclip2_frozen": {
+   "bursts": 23,
+   "top1": 0.261,
+   "chance": 0.267,
+   "pairwise": 0.493
+  },
+  "brightness": {
+   "bursts": 23,
+   "top1": 0.304,
+   "chance": 0.267,
+   "pairwise": 0.479
+  },
+  "sharpness": {
+   "bursts": 23,
+   "top1": 0.174,
+   "chance": 0.267,
+   "pairwise": 0.397
+  },
+  "random": {
+   "bursts": 23,
+   "top1": 0.174,
+   "chance": 0.267,
+   "pairwise": 0.479
+  }
+ },
+ "posed": {
+  "student": {
+   "bursts": 25,
+   "top1": 0.28,
+   "chance": 0.316,
+   "pairwise": 0.472
+  },
+  "teacher_l14+sig": {
+   "bursts": 25,
+   "top1": 0.24,
+   "chance": 0.316,
+   "pairwise": 0.403
+  },
+  "teacher_sig": {
+   "bursts": 25,
+   "top1": 0.32,
+   "chance": 0.316,
+   "pairwise": 0.514
+  },
+  "teacher_l14": {
+   "bursts": 25,
+   "top1": 0.32,
+   "chance": 0.316,
+   "pairwise": 0.472
+  },
+  "mobileclip2_frozen": {
+   "bursts": 25,
+   "top1": 0.24,
+   "chance": 0.316,
+   "pairwise": 0.472
+  },
+  "brightness": {
+   "bursts": 25,
+   "top1": 0.28,
+   "chance": 0.316,
+   "pairwise": 0.431
+  },
+  "sharpness": {
+   "bursts": 25,
+   "top1": 0.24,
+   "chance": 0.316,
+   "pairwise": 0.444
+  },
+  "random": {
+   "bursts": 25,
+   "top1": 0.36,
+   "chance": 0.316,
+   "pairwise": 0.528
+  }
+ },
+ "candid": {
+  "student": {
+   "bursts": 9,
+   "top1": 0.222,
+   "chance": 0.287,
+   "pairwise": 0.565
+  },
+  "teacher_l14+sig": {
+   "bursts": 9,
+   "top1": 0.222,
+   "chance": 0.287,
+   "pairwise": 0.348
+  },
+  "teacher_sig": {
+   "bursts": 9,
+   "top1": 0.333,
+   "chance": 0.287,
+   "pairwise": 0.391
+  },
+  "teacher_l14": {
+   "bursts": 9,
+   "top1": 0.222,
+   "chance": 0.287,
+   "pairwise": 0.391
+  },
+  "mobileclip2_frozen": {
+   "bursts": 9,
+   "top1": 0.444,
+   "chance": 0.287,
+   "pairwise": 0.522
+  },
+  "brightness": {
+   "bursts": 9,
+   "top1": 0.444,
+   "chance": 0.287,
+   "pairwise": 0.609
+  },
+  "sharpness": {
+   "bursts": 9,
+   "top1": 0.444,
+   "chance": 0.287,
+   "pairwise": 0.522
+  },
+  "random": {
+   "bursts": 9,
+   "top1": 0.111,
+   "chance": 0.287,
+   "pairwise": 0.435
+  }
+ },
+ "student_vs_brightness_spearman_within_burst": -0.151,
+ "student_top_is_brightest": 0.206,
+ "best_is_brightest": 0.324
+}
