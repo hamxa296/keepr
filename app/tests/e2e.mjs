@@ -81,6 +81,15 @@ console.log(`picked: ${picked}`);
 assert.equal(picked, "astro_open.jpg"); // closed eyes lose, whatever the quality score
 await page.screenshot({ path: `${out}/eyes.png` });
 
+// small faces (D35): the same portrait shrunk into a big frame (face ~6% of the short side, like a
+// full-body or stage shot) must still be checked, so the open-eyes copy wins
+await page.getByRole("button", { name: "Start over" }).click();
+await page.getByTestId("pick-photos").setInputFiles(["tests/fixtures/far_closed.jpg", "tests/fixtures/far_open.jpg"]);
+await page.getByTestId("summary").waitFor({ timeout: 60_000 });
+const farPick = await page.getByTestId("burst").first().locator("li img").first().getAttribute("alt");
+console.log(`small faces picked: ${farPick}`);
+assert.equal(farPick, "far_open.jpg");
+
 // phone layout
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
 const p2 = await phone.newPage();

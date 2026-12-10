@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D35 · Face checks find small faces: tiled BlazeFace, then each face meshed on a full-resolution zoom (10 Dec 2026)
+
+**What.** hamza ran D33/D34 on a certificate-ceremony folder (full-body shots, presenter + changing recipient) and saw no change: 14 photos of different recipients in one burst, no face tags at all. Cause: the FaceLandmarker's own detector, run on the whole photo at 1280 px, found **no faces**, so both face rules had nothing to work with. Reproduced in the cloud by shrinking the test portrait into a 4000×3000 frame (face ~5–7% of the short side): 0 faces before, 1 face after. Fix (`app/lib/eyes.ts`, `app/lib/facedetect.ts`): find faces with BlazeFace on the whole photo plus overlapping tiles (½, ¼, ⅙ of the short side, the /faces page method from D10, now shared), then cut each face out of the full-resolution photo with 2.2× context, mesh it at 256 px, and run the eye / smile / blur / face-ID checks on that. Faces narrower than 40 px in the original, or under 40% of the largest face's width (bystanders), are not judged. Sharpness is still read from the original pixels with one resample to 112 px, so D20's threshold keeps its meaning (demo shots: same blurry/sharp calls as before).
+
+**Check.** Same person after the change: shrunk portrait vs original 0.997 face-ID cosine; demo/e2e results unchanged; new e2e case with the open/closed portrait shrunk into a 2400×1800 frame picks the open one. Cost: about 0.3–0.5 s more per photo in the cloud container (≈45–115 BlazeFace runs per photo).
+
+**Alternatives.** Run the landmarker on tiles directly (slower: the landmarker is ~10× BlazeFace per call); the full-range BlazeFace model (meant for far faces, but not offered by MediaPipe Tasks for the web as a packaged model).
+
+**Why.** "Detect all faces and check each one" was hamza's requirement, and stage, group and full-body shots are exactly where small faces are the norm.
+
+---
+
 ## D34 · Bursts split by person: pretrained face-ID (MobileFaceNet), no retraining (10 Dec 2026)
 
 **What.** Burst grouping (`app/lib/bursts.ts`) now refuses to put two photos in one burst when both have faces and the photo with fewer faces shows someone who is not in the other. Every sharp face found by the FaceLandmarker is aligned to the ArcFace 112×112 template from 5 mesh points (iris centres, nose tip, mouth corners) and embedded by InsightFace MobileFaceNet `w600k_mbf` (ArcFace loss, WebFace600K, INT8 weights 3.5 MB, FP32 vs INT8 cosine ≥ 0.995), all in the browser (`app/lib/faceid.ts`). Two faces are the same person at cosine ≥ 0.3. Such pairs are a hard cannot-link in the average-linkage clustering, so the split holds at every slider setting. A person turning away or walking in does not split; a new or swapped person does (the presenter-stays, recipient-changes case from D24). Model fetched by `app/scripts/get_face_model.py` (not committed: licence is non-commercial research only); without it the app groups as before.

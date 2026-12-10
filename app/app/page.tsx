@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import type { InferenceSession } from "onnxruntime-web";
 import { THRESHOLD, groupBursts, similarity } from "@/lib/bursts";
-import { createEyeChecker } from "@/lib/eyes";
+import { type FaceChecker, createEyeChecker } from "@/lib/eyes";
 import { createFaceEmbedder } from "@/lib/faceid";
 import { type Photo, processPhotos, sortPhotos } from "@/lib/library";
 import { type ScorerMeta, createSession, enableOrtProxy, loadScorerMeta, shippedModelUrl } from "@/lib/ort";
@@ -39,7 +38,7 @@ async function filesFromDrop(dt: DataTransfer): Promise<File[]> {
 
 export default function Home() {
   const session = useRef<InferenceSession | null>(null);
-  const eyeChecker = useRef<FaceLandmarker | null>(null);
+  const eyeChecker = useRef<FaceChecker | null>(null);
   const faceEmbedder = useRef<InferenceSession | null>(null);
   const cancel = useRef({ cancelled: false });
   const [meta, setMeta] = useState<ScorerMeta | null>(null);

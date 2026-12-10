@@ -2,9 +2,8 @@
 // model (score + embed in one pass), check faces and who is in the photo, and take the 8x8 colour layout
 // for grouping. Nothing leaves the device.
 import type { InferenceSession } from "onnxruntime-web";
-import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import { colourLayout, type Features } from "@/lib/bursts";
-import { type Eyes, checkFaces } from "@/lib/eyes";
+import { type Eyes, type FaceChecker, checkFaces } from "@/lib/eyes";
 import { embedFace } from "@/lib/faceid";
 import { decode, isImage, toTensorData } from "@/lib/images";
 import { type ScorerMeta, SCORER, runScorer } from "@/lib/ort";
@@ -49,7 +48,7 @@ export async function processPhotos(
   files: File[],
   onProgress: (done: number, total: number, photo: Photo | null) => void,
   signal?: { cancelled: boolean },
-  eyeChecker?: FaceLandmarker | null,
+  eyeChecker?: FaceChecker | null,
   faceEmbedder?: InferenceSession | null,
 ): Promise<{ photos: Photo[]; failed: string[] }> {
   const size = meta?.size ?? 224;
