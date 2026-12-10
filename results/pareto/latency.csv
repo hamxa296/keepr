@@ -1,0 +1,7 @@
+key,backbone,px,params_m,ms_median
+effb0_224,efficientnet_b0,224,4.01,47.1
+effb0_288,efficientnet_b0,288,4.01,60.2
+effb2_224,efficientnet_b2,224,7.7,72.3
+mc2s0_224,openclip:MobileCLIP2-S0:dfndr2b,224,11.41,131.7
+tinyclip8m_224,hfclip:wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M,224,8.28,57.0
+clipb16_224,openclip:ViT-B-16:openai,224,86.19,355.0

@@ -122,9 +122,7 @@ def plot() -> None:
         for fam, g in d.groupby("family"):
             on, off = g[g[pm]], g[~g[pm]]
             ax.scatter(off[x], off.test_hi, s=30, facecolors="none", edgecolors=colors[fam], alpha=.7)
-            ax.scatter(on[x], on.test_hi, s=55, color=colors[fam], label=fam, edgecolors="black", linewidths=.6)
-            if on.empty:
-                ax.scatter([], [], color=colors[fam], label=fam)
+            ax.scatter(on[x], on.test_hi, s=55, color=colors[fam], edgecolors="black", linewidths=.6)
         front = d[d[pm]].sort_values(x)
         ax.step(front[x], front.test_hi, where="post", color="black", lw=1, ls="--", alpha=.6)
         for _, r in d[d[pm] | d.design.str.startswith("FINAL")].iterrows():
@@ -134,7 +132,9 @@ def plot() -> None:
         ax.set_xscale("log"); ax.set_xlabel(xl); ax.set_ylabel("Test pair accuracy, high-agreement")
         ax.grid(alpha=.25)
     axs[0][0].text(10.3, df.test_hi.min(), "<10M budget", color="red", fontsize=7)
-    axs[0][0].legend(fontsize=7, loc="lower right", title="filled = Pareto-optimal, hollow = dominated", title_fontsize=7)
+    from matplotlib.lines import Line2D
+    handles = [Line2D([], [], marker="o", ls="", color=c, label=f) for f, c in colors.items()]
+    axs[0][0].legend(handles=handles, fontsize=7, loc="lower right", title="filled = Pareto-optimal, hollow = dominated", title_fontsize=7)
     fig.tight_layout()
     fig.savefig(OUT / "pareto.png", dpi=200)
     print(df[["design", "params_m", "cpu_ms", "test_hi"] + [a[2] for a in axes]].to_string())

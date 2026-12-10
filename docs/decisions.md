@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D32 · Pareto plot: accuracy vs params and CPU latency for 25 designs (10 Dec 2026)
+
+**What.** `python -m keepr.pareto time|plot` → `results/pareto/` (pareto.png, pareto_table.csv, latency.csv). Y = test high-agreement pair accuracy copied from results/ (source per row). Latency = median ms/photo, batch 1, fp32 PyTorch CPU, 4 threads, random weights, timed on hamza's laptop (Intel, Win 11, torch 2.14.1). Ensembles cost the sum of their members.
+
+**Result.** Pareto-optimal on both axes: final EffB0 robust model (5.3M, 47 ms, 0.769), ensemble of KD seeds 0+2 (10.6M, 94 ms, 0.775), MobileCLIP2-S0 + two-teacher KD (11.4M, 132 ms, 0.783), 3-seed + MobileCLIP2 ensemble (27M, 273 ms, 0.786), frozen CLIP-B/16 + MLP (86M, 355 ms, 0.806). Under the 10M budget the final model dominates every other design; all EffB0/EffB2 fine-tune variants, TinyCLIP and the other KD students are dominated. Going from the final model to MobileCLIP2 KD buys +1.4 pts for 2.8× latency.
+
+**Caveats.** Many rows are single seeds (marked "s1"). Params use the 5.3M figure used throughout this log; the deployed scorer without the ImageNet classifier is 4.0M. Browser INT8 latency of the shipped model is separate (63 ms, app).
+
+**Alternatives.** A table only (harder to read the trade-off); FLOPs instead of latency (does not reflect real speed on CPU); timing in the browser (only the final model is exported to ONNX).
+
+---
+
 ## D31 · Phone-burst failure was the test, not the model; fair burst test; in-domain synthetic-miss adaptation (9 Dec 2026)
 
 **Question.** The locked model (EffB0 two-teacher KD s0) scored at chance on the teammate's gallery bursts (top-1 7/30, pairwise 0.577) and on hamza's wedding bursts. hamza's hypothesis: Phototriage pairs differ in quality, while phone/wedding bursts are already clean (near-ties), so top-1 is the wrong test. Everything below runs on hamza's laptop; the wedding photos never leave it (features, labels and checkpoints trained on them stay in `%USERPROFILE%/keepr_private`, only aggregates are committed).

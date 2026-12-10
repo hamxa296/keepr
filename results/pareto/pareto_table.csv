@@ -1,26 +1,26 @@
-design,family,params_m,test_hi,test_hi_std,source,cpu_ms,pareto_params
-"Fine-tuned EffB0 (baseline, 3 seeds)",EffB0 fine-tune,5.3,0.714,0.019,"D27, results_sheet.csv",,False
-+ soft labels (3 seeds),EffB0 fine-tune,5.3,0.717,0.004,D23,,False
-"+ soft + shared aug, 6 ep (3 seeds)",EffB0 fine-tune,5.3,0.719,0.016,D23,,False
-+ shared pair aug (s1),EffB0 fine-tune,5.3,0.738,,D16,,False
-+ 288 px input (s1),EffB0 fine-tune,5.3,0.721,,D16,,False
-+ middle fine-tune (s1),EffB0 fine-tune,5.3,0.669,,D23,,False
-+ gentle fine-tune (s1),EffB0 fine-tune,5.3,0.6,,D16,,False
-EffB2 fine-tune (s1),EffB2 fine-tune,7.7,0.707,,D23,,False
-EffB2 + soft labels (s1),EffB2 fine-tune,7.7,0.659,,D23,,False
-Frozen EffB0 + linear (3 seeds),Frozen features,5.3,0.734,,D13,,False
-Frozen EffB0 + MLP (3 seeds),Frozen features,5.6,0.699,,D13,,False
-Frozen CLIP B/16 + linear (3 seeds),Frozen features,86.2,0.794,,D13,,True
-Frozen CLIP B/16 + MLP (3 seeds),Frozen features,86.3,0.806,,D13,,True
-"EffB0 + VLM-teacher KD (s1, s2)",EffB0 KD,5.3,0.731,,D14/D15,,False
-"EffB0 + CLIP-head KD (s0, s1)",EffB0 KD,5.3,0.726,,D21,,False
-EffB0 + SigLIP2 feature KD (s1),EffB0 KD,5.3,0.751,,D25,,False
-"EffB0 + two-teacher KD (3 seeds, headline)",EffB0 KD,5.3,0.76,0.013,D25,,False
-FINAL: two-teacher KD + damaged-copy FT (s0),EffB0 KD,5.3,0.769,,D31,,True
-TinyCLIP-8M fine-tune (s1),Small CLIP,8.0,0.693,,D25,,False
-MobileCLIP2-S0 fine-tune (s1),Small CLIP,11.4,0.779,,D25,,False
-MobileCLIP2-S0 + two-teacher KD (s1),Small CLIP,11.4,0.783,,D25 r3c,,True
-Ensemble KD seeds 0+2,Ensemble,10.6,0.775,,results/ensemble,,True
-Ensemble KD seeds 0+1+2,Ensemble,15.9,0.772,,results/ensemble,,False
-Ensemble KD 3 seeds + SigLIP-KD,Ensemble,21.2,0.782,,results/ensemble,,False
-Ensemble KD 3 seeds + MobileCLIP2,Ensemble,27.3,0.786,,results/ensemble,,True
+design,family,params_m,test_hi,test_hi_std,source,cpu_ms,pareto_params,pareto_latency
+"Fine-tuned EffB0 (baseline, 3 seeds)",EffB0 fine-tune,5.3,0.714,0.019,"D27, results_sheet.csv",47.1,False,False
++ soft labels (3 seeds),EffB0 fine-tune,5.3,0.717,0.004,D23,47.1,False,False
+"+ soft + shared aug, 6 ep (3 seeds)",EffB0 fine-tune,5.3,0.719,0.016,D23,47.1,False,False
++ shared pair aug (s1),EffB0 fine-tune,5.3,0.738,,D16,47.1,False,False
++ 288 px input (s1),EffB0 fine-tune,5.3,0.721,,D16,60.2,False,False
++ middle fine-tune (s1),EffB0 fine-tune,5.3,0.669,,D23,47.1,False,False
++ gentle fine-tune (s1),EffB0 fine-tune,5.3,0.6,,D16,47.1,False,False
+EffB2 fine-tune (s1),EffB2 fine-tune,7.7,0.707,,D23,72.3,False,False
+EffB2 + soft labels (s1),EffB2 fine-tune,7.7,0.659,,D23,72.3,False,False
+Frozen EffB0 + linear (3 seeds),Frozen features,5.3,0.734,,D13,47.1,False,False
+Frozen EffB0 + MLP (3 seeds),Frozen features,5.6,0.699,,D13,47.1,False,False
+Frozen CLIP B/16 + linear (3 seeds),Frozen features,86.2,0.794,,D13,355.0,True,False
+Frozen CLIP B/16 + MLP (3 seeds),Frozen features,86.3,0.806,,D13,355.0,True,True
+"EffB0 + VLM-teacher KD (s1, s2)",EffB0 KD,5.3,0.731,,D14/D15,47.1,False,False
+"EffB0 + CLIP-head KD (s0, s1)",EffB0 KD,5.3,0.726,,D21,47.1,False,False
+EffB0 + SigLIP2 feature KD (s1),EffB0 KD,5.3,0.751,,D25,47.1,False,False
+"EffB0 + two-teacher KD (3 seeds, headline)",EffB0 KD,5.3,0.76,0.013,D25,47.1,False,False
+FINAL: two-teacher KD + damaged-copy FT (s0),EffB0 KD,5.3,0.769,,D31,47.1,True,True
+TinyCLIP-8M fine-tune (s1),Small CLIP,8.0,0.693,,D25,57.0,False,False
+MobileCLIP2-S0 fine-tune (s1),Small CLIP,11.4,0.779,,D25,131.7,False,False
+MobileCLIP2-S0 + two-teacher KD (s1),Small CLIP,11.4,0.783,,D25 r3c,131.7,True,True
+Ensemble KD seeds 0+2,Ensemble,10.6,0.775,,results/ensemble,94.2,True,True
+Ensemble KD seeds 0+1+2,Ensemble,15.9,0.772,,results/ensemble,141.3,False,False
+Ensemble KD 3 seeds + SigLIP-KD,Ensemble,21.2,0.782,,results/ensemble,188.4,False,False
+Ensemble KD 3 seeds + MobileCLIP2,Ensemble,27.3,0.786,,results/ensemble,273.0,True,True
