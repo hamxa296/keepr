@@ -1,0 +1,16 @@
+prep: CEW 1192 imgs, CelebA 24000 imgs -> 25049 faces meshed (1186 CEW, 23863 CelebA), val 3748, 516s
+train: 24352 samples/epoch (CEW x4), w_closed 4.40, p_occ 0.3, lr 0.002, bs 256
+epoch 15/15 loss 0.0551 val bal_acc eyes_open 0.994 smile 0.924 covered 0.997 mean 0.972 (11s)
+VAL (held-out 15% of CEW + CelebA; covered = same faces with a fixed-seed occluder; thresholds fit here)
+  eyes_open  n=4334   thr 0.81  acc 0.994  bal_acc 0.994
+  smile      n=5109   thr 0.47  acc 0.924  bal_acc 0.924
+  covered    n=7496   thr 0.25  acc 0.997  bal_acc 0.997
+  eyes on clean CEW closed: acc 0.994 (n=169)
+  eyes on clean CelebA open: acc 0.996 (n=3172)
+
+CHECK SET (hand labels, n=194, Phototriage faces, never used to fit)
+  eyes_open  pos 0.85  model acc 0.747 bal 0.578 AUC 0.664 | rule acc 0.763 bal 0.724
+  smile      pos 0.68  model acc 0.747 bal 0.801 AUC 0.908 | rule acc 0.789 bal 0.831
+  covered    pos 0.22  model acc 0.706 bal 0.528 AUC 0.519 | rule acc 0.784 bal 0.500
+export: 1520931 params, int8 1.64 MB, max |diff| vs torch {'face_state_fp32.onnx': 3.2e-06, 'face_state_int8.onnx': 0.1415}
+(run: Kaggle kernel hamxa296/keepr-face-state v2, commit 3f8ee58; full outputs on hamza's laptop kout_face_state/)

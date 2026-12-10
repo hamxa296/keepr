@@ -65,6 +65,28 @@ Paired against "sharpest" (exact McNemar): locked 9 wins vs 4 losses, p = 0.27; 
 
 ---
 
+## D37 · Our own face-state CNN (eyes open / smiling / covered): round 1 fails to transfer for eyes and covered (10 Dec 2026)
+
+**What.** hamza's professor dislikes off-the-shelf parts, so we trained our own face-state model to replace the D20 rules (EAR >= 0.204 for eyes, MediaPipe smile blendshape >= 0.338). `src/keepr/face_state.py`: MobileNetV3-Small (ImageNet init, 1.52 M params), 112-px **grey** face crop (square on the 478-point mesh box, 1.1x), 3 sigmoid outputs. Data: CEW closed eyes (1,186), CelebA (23,863; Smiling, eyes open = not Narrow_Eyes), and "covered" from synthetic occluders pasted on the fly (hands, sunglasses, masks, patches of other photos; a covered region's own label is dropped). Thresholds fit on a 15% held-out split, never on the hand labels. Kaggle T4, 15 epochs x 11 s. The face detector (BlazeFace + FaceLandmarker) and face-ID (MobileFaceNet) stay pretrained, as fixed components. App wiring is in (`app/lib/eyes.ts`), falls back to the rules when the model file is absent.
+
+**Results** (`results/face_state/report.txt`). Held-out CEW/CelebA: balanced acc eyes 0.994, smile 0.924, covered 0.997. **194 hand-labelled Phototriage faces** (D30):
+
+| head | model bal. acc | model AUC | D20 rule bal. acc |
+|---|---|---|---|
+| eyes open | **0.578** | 0.664 | 0.724 |
+| smiling | 0.801 | **0.908** | 0.831 |
+| covered | 0.528 | 0.519 | 0.500 (no rule) |
+
+**Failures (report them).** (1) Eyes: 0.994 in-domain but 0.58 on real photos. The closed class comes from one dataset (CEW) and the open class from another (CelebA), so the net learned "looks like CEW" rather than "lids shut", despite grey input and low-res augmentation. The EAR rule, being geometric, transfers better. (2) Covered: synthetic pastes are trivially easy (0.997) and do not look like real covers; our hand labels also count hair and glasses glare as covered, which no paste mimics. (3) Weights-only INT8 moved outputs by up to 0.14 (fp32 3e-6), too much for 0.8-ish thresholds on this small net; the scorer's INT8 (D12) was fine.
+
+**What worked.** Smile ranks faces well (AUC 0.91); the val-fit threshold sits a little worse than the rule's on this set.
+
+**Alternatives.** A head on the EffB0 scorer (sees the whole photo at 224 px, faces are tiny; a second pass per face is slow); fine-tuning MediaPipe's blendshape net (not trainable from the web, still theirs); a public occluded-face set (none we found matches party/portrait photos and has eye labels).
+
+**Why.** Own, small (1.6 MB), fast per face, and the hand-labelled check keeps it honest: a 0.99 val score would have looked like success without it.
+
+---
+
 ## D36 · Per-photo speed: face finding cut from ~1 s to ~20 ms on burst shots; warm-up; speed shown per stage (10 Dec 2026)
 
 **What.** hamza saw "100+ ms per photo". Profiled per stage in the cloud container (headless Chromium, 4 shared cores, so absolute numbers are noisy and slower than his laptop). The number the app showed was the scorer only (resize + EffB0), averaged over all photos including the cold first one; the D35 face checks were not even in it. Findings and changes:
