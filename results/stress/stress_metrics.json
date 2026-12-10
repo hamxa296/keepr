@@ -1,0 +1,234 @@
+{
+ "ckpt": "20261210_effb0_robust_s0_best.pt",
+ "not_sure_below": 0.6,
+ "temperature": 1.418,
+ "clean": {
+  "acc_all": 0.6729,
+  "acc_hi": 0.7682,
+  "ece": 0.0459,
+  "not_sure_rate": 0.3416,
+  "acc_when_sure": 0.7579,
+  "acc_when_not_sure": 0.5091,
+  "not_sure_rate_hi": 0.301,
+  "not_sure_rate_low_agree": 0.4021
+ },
+ "ood": {
+  "noise": {
+   "n": 100,
+   "not_sure_rate": 1.0,
+   "mean_conf": 0.5197
+  },
+  "flat_colour": {
+   "n": 100,
+   "not_sure_rate": 0.6,
+   "mean_conf": 0.6033
+  },
+  "gradient": {
+   "n": 100,
+   "not_sure_rate": 0.6,
+   "mean_conf": 0.5871
+  },
+  "text_page": {
+   "n": 100,
+   "not_sure_rate": 1.0,
+   "mean_conf": 0.5193
+  },
+  "both_heavy_blur": {
+   "n": 483,
+   "not_sure_rate": 0.6998,
+   "mean_conf": 0.5791
+  },
+  "both_very_dark": {
+   "n": 483,
+   "not_sure_rate": 0.8447,
+   "mean_conf": 0.5534
+  },
+  "in_domain_test_reference": {
+   "n": 483,
+   "not_sure_rate": 0.3416,
+   "mean_conf": 0.6802
+  }
+ },
+ "stress": [
+  {
+   "kind": "blur",
+   "level": 0,
+   "strength": 0,
+   "acc_hi": 0.7682,
+   "acc_all": 0.6729,
+   "not_sure_rate": 0.3416,
+   "clean_beats_damaged": null
+  },
+  {
+   "kind": "blur",
+   "level": 1,
+   "strength": 1,
+   "acc_hi": 0.7439,
+   "acc_all": 0.6522,
+   "not_sure_rate": 0.3789,
+   "clean_beats_damaged": 1.0
+  },
+  {
+   "kind": "blur",
+   "level": 2,
+   "strength": 2,
+   "acc_hi": 0.609,
+   "acc_all": 0.5507,
+   "not_sure_rate": 0.5404,
+   "clean_beats_damaged": 1.0
+  },
+  {
+   "kind": "blur",
+   "level": 3,
+   "strength": 3,
+   "acc_hi": 0.5675,
+   "acc_all": 0.5466,
+   "not_sure_rate": 0.6004,
+   "clean_beats_damaged": 1.0
+  },
+  {
+   "kind": "blur",
+   "level": 4,
+   "strength": 5,
+   "acc_hi": 0.5363,
+   "acc_all": 0.5404,
+   "not_sure_rate": 0.6418,
+   "clean_beats_damaged": 1.0
+  },
+  {
+   "kind": "low_light",
+   "level": 0,
+   "strength": 1,
+   "acc_hi": 0.7682,
+   "acc_all": 0.6729,
+   "not_sure_rate": 0.3416,
+   "clean_beats_damaged": null
+  },
+  {
+   "kind": "low_light",
+   "level": 1,
+   "strength": 0.7,
+   "acc_hi": 0.737,
+   "acc_all": 0.6584,
+   "not_sure_rate": 0.3313,
+   "clean_beats_damaged": 0.9575
+  },
+  {
+   "kind": "low_light",
+   "level": 2,
+   "strength": 0.5,
+   "acc_hi": 0.7059,
+   "acc_all": 0.6273,
+   "not_sure_rate": 0.3333,
+   "clean_beats_damaged": 0.995
+  },
+  {
+   "kind": "low_light",
+   "level": 3,
+   "strength": 0.3,
+   "acc_hi": 0.6713,
+   "acc_all": 0.6066,
+   "not_sure_rate": 0.4369,
+   "clean_beats_damaged": 1.0
+  },
+  {
+   "kind": "low_light",
+   "level": 4,
+   "strength": 0.15,
+   "acc_hi": 0.5882,
+   "acc_all": 0.5321,
+   "not_sure_rate": 0.646,
+   "clean_beats_damaged": 1.0
+  },
+  {
+   "kind": "jpeg",
+   "level": 0,
+   "strength": 100,
+   "acc_hi": 0.7682,
+   "acc_all": 0.6729,
+   "not_sure_rate": 0.3416,
+   "clean_beats_damaged": null
+  },
+  {
+   "kind": "jpeg",
+   "level": 1,
+   "strength": 50,
+   "acc_hi": 0.7439,
+   "acc_all": 0.6563,
+   "not_sure_rate": 0.3499,
+   "clean_beats_damaged": 0.45
+  },
+  {
+   "kind": "jpeg",
+   "level": 2,
+   "strength": 25,
+   "acc_hi": 0.7509,
+   "acc_all": 0.6625,
+   "not_sure_rate": 0.3147,
+   "clean_beats_damaged": 0.6625
+  },
+  {
+   "kind": "jpeg",
+   "level": 3,
+   "strength": 10,
+   "acc_hi": 0.6782,
+   "acc_all": 0.6356,
+   "not_sure_rate": 0.3085,
+   "clean_beats_damaged": 0.9025
+  },
+  {
+   "kind": "jpeg",
+   "level": 4,
+   "strength": 5,
+   "acc_hi": 0.6505,
+   "acc_all": 0.6046,
+   "not_sure_rate": 0.3292,
+   "clean_beats_damaged": 0.97
+  },
+  {
+   "kind": "occlusion",
+   "level": 0,
+   "strength": 0,
+   "acc_hi": 0.7682,
+   "acc_all": 0.6729,
+   "not_sure_rate": 0.3416,
+   "clean_beats_damaged": null
+  },
+  {
+   "kind": "occlusion",
+   "level": 1,
+   "strength": 0.05,
+   "acc_hi": 0.7543,
+   "acc_all": 0.6791,
+   "not_sure_rate": 0.2961,
+   "clean_beats_damaged": 0.64
+  },
+  {
+   "kind": "occlusion",
+   "level": 2,
+   "strength": 0.15,
+   "acc_hi": 0.6713,
+   "acc_all": 0.6004,
+   "not_sure_rate": 0.2567,
+   "clean_beats_damaged": 0.9475
+  },
+  {
+   "kind": "occlusion",
+   "level": 3,
+   "strength": 0.3,
+   "acc_hi": 0.6713,
+   "acc_all": 0.6025,
+   "not_sure_rate": 0.2174,
+   "clean_beats_damaged": 1.0
+  },
+  {
+   "kind": "occlusion",
+   "level": 4,
+   "strength": 0.5,
+   "acc_hi": 0.5502,
+   "acc_all": 0.5155,
+   "not_sure_rate": 0.3499,
+   "clean_beats_damaged": 1.0
+  }
+ ]
+}
