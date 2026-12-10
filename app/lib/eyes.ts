@@ -30,7 +30,15 @@ const REMOTE_MODEL =
 export type Eyes = { faces: number; closed: number; blurry: number; smiles: number; covered?: number };
 
 /** Our face-state model (D37): grey 112-px crop around the mesh box -> P(eyes open, smiling, covered). */
-export type FaceState = { session: InferenceSession; size: number; side: number; thresholds: Record<string, number> };
+export type FaceState = {
+  session: InferenceSession;
+  size: number;
+  side: number;
+  thresholds: Record<string, number>;
+  /** heads the app takes from the model; the rest stay on the D20 rules (only heads that beat the rule
+   * on the 194 hand-labelled faces are listed, D37) */
+  use: string[];
+};
 const STATE_META = "/models/face_state.json";
 
 export async function createFaceState(): Promise<FaceState | null> {
@@ -38,7 +46,9 @@ export async function createFaceState(): Promise<FaceState | null> {
     const meta = await fetch(STATE_META).then((r) => (r.ok ? r.json() : null));
     if (!meta) return null;
     const session = await createSession(`/models/${meta.file}`, "wasm");
-    return { session, size: meta.size, side: meta.side, thresholds: meta.thresholds };
+    const use: string[] = meta.use ?? ["eyes_open", "smile", "covered"];
+    if (!use.length) return null;
+    return { session, size: meta.size, side: meta.side, thresholds: meta.thresholds, use };
   } catch {
     return null;
   }
@@ -202,13 +212,18 @@ export async function checkFaces(
   if (fc.state) {
     // our trained model (D37); a covered face counts as covered only, its eyes/smile are not judged
     const th = fc.state.thresholds;
+    const use = new Set(fc.state.use);
     const ps = await runFaceState(fc.state, judged.map((f) => stateCrop(f.c, f.pts, fc.state!.size, fc.state!.side)));
-    for (const [pOpen, pSmile, pCov] of ps) {
-      if (pCov >= th.covered) covered++;
-      else {
-        if (pOpen < th.eyes_open) closed++;
-        if (pSmile >= th.smile) smiles++;
+    for (const [i, [pOpen, pSmile, pCov]] of ps.entries()) {
+      const f = judged[i];
+      if (use.has("covered") && pCov >= th.covered) {
+        covered++;
+        continue;
       }
+      const shut = use.has("eyes_open") ? pOpen < th.eyes_open : (ear(f.pts, LEFT_EYE) + ear(f.pts, RIGHT_EYE)) / 2 < EAR_OPEN;
+      const smiling = use.has("smile") ? pSmile >= th.smile : f.smile >= SMILE_MIN;
+      if (shut) closed++;
+      if (smiling) smiles++;
     }
   } else {
     for (const f of judged) {
