@@ -102,7 +102,7 @@ with temperature $T$ ($T{=}1$ in training). The keeper is $\arg\max_i s_\theta(x
 \label{eq:bce}
 \end{equation}
 where the soft-label ablation replaces $y$ by $v_{ij}$.
-\textbf{Metrics.} (i) \emph{High-agreement accuracy}: accuracy on pairs with $v>0.7$ or $v<0.3$ (official protocol; 290 test, 642 val pairs). (ii) All-pairs accuracy. (iii) Macro recall and macro F1 over the two classes ``$i$ better'' / ``$j$ better''. (iv) \emph{Expected calibration error} with confidence $c=\max(p,1-p)$ in $B=15$ equal bins $\mathcal{B}_b$ over $[0.5,1]$:
+\textbf{Metrics.} (i) \emph{High-agreement accuracy}: accuracy on pairs with $v>0.7$ or $v<0.3$ (official protocol; 290 test, 642 val pairs; 289 test pairs with strict inequalities, used by the stress and shortcut scripts). (ii) All-pairs accuracy. (iii) Macro recall and macro F1 over the two classes ``$i$ better'' / ``$j$ better''. (iv) \emph{Expected calibration error} with confidence $c=\max(p,1-p)$ in $B=15$ equal bins $\mathcal{B}_b$ over $[0.5,1]$:
 \begin{equation}
 \mathrm{ECE}=\sum_{b=1}^{B}\frac{|\mathcal{B}_b|}{N}\,\big|\mathrm{acc}(\mathcal{B}_b)-\mathrm{conf}(\mathcal{B}_b)\big|.
 \end{equation}

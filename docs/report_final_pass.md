@@ -51,7 +51,14 @@ Every number in the report carries a grey `[source]` tag pointing to a `results/
 | INT8 table | 0.741 / 0.752 / 0.714 / 0.624 / 0.452 | D12 | ✅ |
 | Real blur 0.997, damaged copies 0.95 | | results/bursts_check/blur_final.json, barat_synth_robust_heldout.json | ✅ |
 | Shortcut table | | results/explain/shortcut.json (D40) | ✅ |
+| Stress drops at level 2 (16 / 6 / 2 / 10 pts) and OOD "Not sure" rates | 0.609 / 0.706 / 0.751 / 0.671 | results/stress/stress_curves.csv, stress_metrics.json | ✅ |
+| Baseline on shifted sets | 0.978 ± 0.002 blur; 0.85 ± 0.02 damaged | results/bursts_check/blur_baseline_*.json, barat_synth_baseline_*.json | ✅ |
+| 289 vs 290 high-agreement test pairs | both, explained in Sec. III | protocol (≥/>) vs strict inequality in stress/shortcut scripts | ✅ fixed 11 Dec |
 | Smile 0.827 vs 0.831, eyes 0.589 vs 0.724 | | D37 round 2 (results/face_state/) | ✅ |
+
+## 3b. Story flow (full read-through, 11 Dec)
+
+Read end to end: abstract → intro "story in brief" → related work → protocol → requirements → data → method → journey Steps 1–6 (each step: what we tried, why, what happened, what it led to) → efficiency → robustness → explainability → prototype → discussion/threats → conclusion. Each Step ends with the reason for the next one; the Fig. 2 journey plot matches the Step order and dates. Numbers in the abstract, Table IV, Sec. IX and Appendix A agree (0.769 test hi is the training evaluator with flip TTA; 0.768 in Sec. IX/Table X is the stress script without TTA, both stated). Figures checked at print size: Pareto axis labels are small but legible; all others clear. ✅
 
 ## 4. For a person to do before submitting
 
