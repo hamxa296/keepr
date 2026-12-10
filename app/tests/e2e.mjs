@@ -75,6 +75,9 @@ await page.getByTestId("summary").waitFor({ timeout: 60_000 });
 const flagged = await page.locator("li", { hasText: "Eyes closed" }).locator("img").evaluateAll((els) => els.map((e) => e.alt));
 console.log(`eyes closed flagged on: ${flagged.join(", ")}`);
 assert.deepEqual(flagged, ["astro_closed.jpg"]);
+const picked = await page.getByTestId("burst").first().locator("li img").first().getAttribute("alt");
+console.log(`picked: ${picked}`);
+assert.equal(picked, "astro_open.jpg"); // closed eyes lose, whatever the quality score
 await page.screenshot({ path: `${out}/eyes.png` });
 
 // phone layout

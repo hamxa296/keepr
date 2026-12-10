@@ -9,7 +9,7 @@ import { THRESHOLD, groupBursts, similarity } from "@/lib/bursts";
 import { createEyeChecker } from "@/lib/eyes";
 import { type Photo, processPhotos, sortPhotos } from "@/lib/library";
 import { type ScorerMeta, createSession, enableOrtProxy, loadScorerMeta, shippedModelUrl } from "@/lib/ort";
-import { type Burst, defaultKeeps, reviewBurst } from "@/lib/review";
+import { type Burst, type FaceRank, defaultKeeps, faceOrder, reviewBurst } from "@/lib/review";
 
 type Stage = "loading" | "ready" | "scoring" | "review" | "error";
 
@@ -276,7 +276,7 @@ export default function Home() {
           {[
             ["Group", "Near-identical shots are grouped into bursts. A slider sets how strict."],
             ["Pick", "A 4 MB model trained on people's choices picks the keeper, with an honest confidence."],
-            ["Keep", "Tap to keep or skip, then download the keepers as one zip. Closed eyes get flagged."],
+            ["Keep", "Tap to keep or skip, then download the keepers as one zip. Closed eyes, hidden or blurry faces push a photo down; smiles lift it."],
           ].map(([t, d], i) => (
             <div key={t} className="flex gap-4">
               <span className="font-mono text-sm text-accent">0{i + 1}</span>
@@ -377,6 +377,23 @@ export default function Home() {
   );
 }
 
+/** Short label of what is wrong with a photo's faces, e.g. "Eyes closed ×2 · 1 face hidden" */
+function faceTags(f: FaceRank) {
+  const t = [];
+  if (f.closed) t.push(f.closed > 1 ? `Eyes closed ×${f.closed}` : "Eyes closed");
+  if (f.hidden) t.push(`${f.hidden} face${f.hidden > 1 ? "s" : ""} hidden`);
+  if (f.blurry) t.push(`${f.blurry} blurry face${f.blurry > 1 ? "s" : ""}`);
+  return t.join(" · ");
+}
+
+/** Why the top photo beat the runner-up on faces, or null when the faces tied and quality decided */
+function faceWhy(a: FaceRank, b: FaceRank) {
+  if (faceOrder(a, b) >= 0) return null;
+  if (a.bad < b.bad) return "fewer closed eyes or hidden faces";
+  if (a.blurry < b.blurry) return "fewer blurry faces";
+  return "more smiles";
+}
+
 function BurstCard({
   burst,
   keep,
@@ -386,16 +403,21 @@ function BurstCard({
   keep: Set<number>;
   onToggle: (id: number) => void;
 }) {
-  const { ranked, p, verdict } = burst;
-  const closed = (r: Photo) => !!r.eyes && r.eyes.closed > 0;
-  const openAlt = ranked.findIndex((r) => r.eyes && r.eyes.faces > 0 && r.eyes.closed === 0);
-  const topClosed = ranked.length > 1 && closed(ranked[0]) && openAlt > 0;
+  const { ranked, faces, p, verdict } = burst;
+  // The pick puts faces first (D33): say why when faces, not image quality, decided it.
+  const why = ranked.length > 1 ? faceWhy(faces[0], faces[1]) : null;
+  const topBad = faces[0]?.bad ?? 0;
   return (
     <article className="card p-4 sm:p-5" data-testid="burst">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">
           {verdict === "single" ? "Single photo" : `${ranked.length} photos`}
         </h2>
+        {why && (
+          <span className="text-sm text-muted" data-testid="face-why">
+            Picked for the faces: {why}
+          </span>
+        )}
         {p !== null && (
           <span className="text-sm text-muted">
             {verdict === "best"
@@ -404,9 +426,9 @@ function BurstCard({
           </span>
         )}
       </header>
-      {topClosed && (
+      {ranked.length > 1 && topBad > 0 && (
         <p className="mt-1 text-sm" data-testid="eyes-note">
-          Eyes look closed in the top photo. Photo {openAlt + 1} has everyone&apos;s eyes open.
+          Every photo here has someone with closed eyes or a hidden face; the pick has the fewest ({topBad}).
         </p>
       )}
       <ul className="mt-3 grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -435,9 +457,9 @@ function BurstCard({
                     {badge}
                   </span>
                 )}
-                {closed(r) && (
+                {faceTags(faces[i]) && (
                   <span className="absolute bottom-2 left-2 rounded-full bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm">
-                    Eyes closed
+                    {faceTags(faces[i])}
                   </span>
                 )}
                 <span

@@ -2,12 +2,14 @@
 // MediaPipe FaceLandmarker, eye aspect ratio (EAR) from the 6-point eye landmarks in pixels, both eyes
 // averaged, eyes open when EAR >= 0.204 (fit on CEW closed vs CelebA open faces). A blurred face gives a
 // low EAR too (the landmarker cannot see the lids), so faces whose 112-px crop has Laplacian variance
-// below 116.8 (the D20 "sharp" threshold) are skipped instead of flagged. It only flags; the
-// ranking still comes from the scorer, which has no face head yet.
+// below 116.8 (the D20 "sharp" threshold) are skipped instead of flagged. Smiles: mean of the
+// mouthSmileLeft/Right blendshapes >= 0.3378 (fit on CelebA Smiling, D20). The burst pick uses these
+// counts before image quality (lib/review.ts, D33).
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 
 export const EAR_OPEN = 0.204;
 export const SHARP_MIN = 116.8;
+export const SMILE_MIN = 0.3378;
 const CROP = 112;
 const LEFT_EYE = [33, 160, 158, 133, 153, 144];
 const RIGHT_EYE = [362, 385, 387, 263, 373, 380];
@@ -18,8 +20,9 @@ const LOCAL_MODEL = "/models/face_landmarker.task";
 const REMOTE_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 
-/** faces: sharp faces checked; closed: of those, eyes closed; blurry: faces skipped as too blurred */
-export type Eyes = { faces: number; closed: number; blurry: number };
+/** faces: sharp faces checked; closed / smiles: of those, eyes closed / smiling; blurry: faces too
+ * blurred to check (faces + blurry = every face big enough to judge) */
+export type Eyes = { faces: number; closed: number; blurry: number; smiles: number };
 
 /** MediaPipe's wasm prints its INFO/WARNING log lines through console.error, which the Next.js dev
  * overlay counts as "Issues". Drop only those lines; real errors still go through. */
@@ -46,6 +49,7 @@ export async function createEyeChecker(): Promise<FaceLandmarker> {
     baseOptions: { modelAssetPath: local ? LOCAL_MODEL : REMOTE_MODEL, delegate: "CPU" },
     runningMode: "IMAGE",
     numFaces: 10,
+    outputFaceBlendshapes: true,
     minFaceDetectionConfidence: 0.5,
   });
 }
@@ -64,8 +68,8 @@ export function checkEyes(lm: FaceLandmarker, bmp: ImageBitmap): Eyes {
   const c = new OffscreenCanvas(W, H);
   c.getContext("2d")!.drawImage(bmp, 0, 0, W, H);
   const res = lm.detect(c as unknown as HTMLCanvasElement);
-  let faces = 0, closed = 0, blurry = 0;
-  for (const marks of res.faceLandmarks) {
+  let faces = 0, closed = 0, blurry = 0, smiles = 0;
+  for (const [i, marks] of res.faceLandmarks.entries()) {
     const pts = marks.map((m) => ({ x: m.x * W, y: m.y * H }));
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys));
@@ -77,8 +81,11 @@ export function checkEyes(lm: FaceLandmarker, bmp: ImageBitmap): Eyes {
     }
     faces++;
     if ((ear(pts, LEFT_EYE) + ear(pts, RIGHT_EYE)) / 2 < EAR_OPEN) closed++;
+    const bs = res.faceBlendshapes?.[i]?.categories ?? [];
+    const smile = bs.filter((c) => c.categoryName.startsWith("mouthSmile")).map((c) => c.score);
+    if (smile.length && smile.reduce((a, b) => a + b, 0) / smile.length >= SMILE_MIN) smiles++;
   }
-  return { faces, closed, blurry };
+  return { faces, closed, blurry, smiles };
 }
 
 /** Variance of the 4-neighbour Laplacian of the face crop, grey, resized to 112x112 first

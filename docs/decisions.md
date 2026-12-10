@@ -4,6 +4,20 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D33 · Burst pick puts faces first: closed eyes and hidden faces, then blur, then smiles, then image quality (10 Dec 2026)
+
+**What.** In the app, each burst is now ordered by a fixed list of keys (`app/lib/review.ts`): (1) bad faces = faces with eyes closed + faces hidden, where hidden = how many fewer checkable faces this photo shows than the burst's best shot (someone covered, turned away or out of frame); (2) fewer blurred faces; (3) more smiles; (4) the EffB0 scorer's image-quality score. Every face MediaPipe FaceLandmarker finds (up to 10, at least 48 px wide in the 1280-px image) is checked: eyes from EAR >= 0.204, smile from the mouthSmile blendshapes >= 0.3378 (both thresholds from D20, fit on CEW/CelebA), blur from Laplacian variance < 116.8. If every shot has a closed eye, the one with the fewest wins. When the top two differ on faces the verdict is Best with no Not sure; when they tie on faces the calibrated quality gap decides as before. Each thumbnail shows its problems (e.g. "Eyes closed ×2 · 1 face hidden") and the burst says when faces decided the pick. No retraining; the scorer is unchanged.
+
+**Alternatives.** (a) A weighted sum, score − w·closed: needs w tuned on labelled bursts we don't have, and a big enough quality gap can still let a blink win, which is what hamza objected to. (b) Train face-state heads into the scorer: no time before 13 Dec and no burst-level face labels. (c) A per-face occlusion classifier (hand/mask over the face): no labelled occlusion set; the landmarker meshes covered faces anyway. (d) Keep the closed-eye flag only (the old behaviour).
+
+**Why.** People reject a shot with closed eyes no matter how sharp it is, so a strict order matches the user's rule exactly and is explainable in one sentence for the report. Counting hidden faces against the burst's best shot stops a photo from looking "clean" just because the person who blinked is covered, and gives a covered-face signal with no new model.
+
+**Limits (report them).** The face checks are the D30 pseudo-label quality (eyes ~0.76, smile ~0.79 on 194 hand labels), so a wrong closed-eye call can now move the pick. A hand over the mouth or sunglasses is not caught (only fully hidden faces). Faces under 48 px are ignored. Smile only breaks ties, since a neutral face is not a mistake. Not yet scored on the gallery bursts.
+
+**What it gives us.** The pick now does what a person does first: check everyone's eyes and faces, then look at overall quality. Unit tests cover the rules (`app/tests/review.test.mjs`); the e2e test checks the open-eyes copy wins over the closed one.
+
+---
+
 ## D32 · Pareto plot: accuracy vs params and CPU latency for 25 designs (10 Dec 2026)
 
 **What.** `python -m keepr.pareto time|plot` → `results/pareto/` (pareto.png, pareto_table.csv, latency.csv). Y = test high-agreement pair accuracy copied from results/ (source per row). Latency = median ms/photo, batch 1, fp32 PyTorch CPU, 4 threads, random weights, timed on hamza's laptop (Intel, Win 11, torch 2.14.1). Ensembles cost the sum of their members.

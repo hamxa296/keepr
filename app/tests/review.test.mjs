@@ -64,3 +64,42 @@ test("default keeps: Best only, both top two when Not sure, singles kept", () =>
   ];
   assert.deepEqual([...defaultKeeps(bursts)].sort(), [0, 3, 4, 5]);
 });
+
+const f = (faces, closed = 0, blurry = 0, smiles = 0) => ({ faces, closed, blurry, smiles });
+
+test("faces first: fewer closed eyes beats a higher quality score", () => {
+  const b = reviewBurst([{ id: 0, score: 5, eyes: f(2, 1) }, { id: 1, score: 1, eyes: f(2, 0) }], 1);
+  assert.equal(b.ranked[0].id, 1);
+  assert.equal(b.verdict, "best");
+  assert.equal(b.p, null);
+});
+
+test("faces first: everyone blinks somewhere, pick the fewest closed, then quality", () => {
+  const b = reviewBurst([
+    { id: 0, score: 9, eyes: f(4, 3) },
+    { id: 1, score: 1, eyes: f(4, 1) },
+    { id: 2, score: 2, eyes: f(4, 1) },
+  ], 1);
+  assert.deepEqual(b.ranked.map((r) => r.id), [2, 1, 0]);
+  assert.ok(b.p !== null); // tie on faces: quality decides, with its calibrated chance
+});
+
+test("faces first: a hidden face counts as a bad face", () => {
+  // photo 0 shows only 2 of the 3 people (one covered), photo 1 shows all 3 with one blink
+  const b = reviewBurst([{ id: 0, score: 9, eyes: f(2, 0) }, { id: 1, score: 1, eyes: f(3, 1) }], 1);
+  assert.deepEqual(b.faces.map((x) => x.bad), [1, 1]); // tie on bad faces, so quality decides
+  assert.equal(b.ranked[0].id, 0);
+  const c = reviewBurst([{ id: 0, score: 9, eyes: f(2, 0) }, { id: 1, score: 1, eyes: f(3, 0) }], 1);
+  assert.equal(c.ranked[0].id, 1);
+  assert.equal(c.faces[1].hidden, 1);
+});
+
+test("faces first: blur, then smiles, break ties; no face check counts as fine", () => {
+  const b = reviewBurst([
+    { id: 0, score: 9, eyes: f(1, 0, 1) },
+    { id: 1, score: 1, eyes: f(2, 0, 0, 0) },
+    { id: 2, score: 0, eyes: f(2, 0, 0, 2) },
+    { id: 3, score: 3, eyes: null },
+  ], 1);
+  assert.deepEqual(b.ranked.map((r) => r.id), [2, 3, 1, 0]);
+});
