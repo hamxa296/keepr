@@ -1,0 +1,14 @@
+Round 2 (--pt-pseudo), Kaggle kernel hamxa296/keepr-face-state v3, commit e6f1ddb
+prep: Phototriage pseudo-labelled faces 1939 (check-set photos excluded: 200), eyes closed 197 open 1113, smile 1028/585
+prep: CEW 1192 imgs, CelebA 24000 imgs -> 26988 faces meshed (1186 CEW, 23863 CelebA), val 4046, 589s
+train: 30916 samples/epoch, w_closed 4.61, p_occ 0.3, lr 0.002, bs 256, 15 epochs x 13 s
+VAL (held-out 15%; thresholds fit here)
+  eyes_open  n=4598   thr 0.83  acc 0.984  bal_acc 0.982
+  smile      n=5461   thr 0.56  acc 0.928  bal_acc 0.928
+  covered    n=8092   thr 0.42  acc 0.994  bal_acc 0.994
+  eyes on clean CEW: acc 1.000 (n=169); CelebA: 0.988 (n=3172); Phototriage pseudo: 0.951 (n=204)
+CHECK SET (hand labels, n=194, never used to fit)
+  eyes_open  pos 0.85  model acc 0.696 bal 0.589 AUC 0.642 | rule acc 0.763 bal 0.724
+  smile      pos 0.68  model acc 0.784 bal 0.827 AUC 0.909 | rule acc 0.789 bal 0.831
+  covered    pos 0.22  model acc 0.789 bal 0.529 AUC 0.515 | rule acc 0.784 bal 0.500
+export: 1520931 params; max |diff| vs torch fp32 1.3e-06, int8 weights-only 0.096, int8 dynamic 0.599 -> ship fp32 (6.10 MB)

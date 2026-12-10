@@ -1,0 +1,5 @@
+{"size": 112, "side": 1.1, "grey": true, "heads": ["eyes_open", "smile", "covered"],
+ "use": ["smile"],
+ "thresholds": {"eyes_open": 0.83, "smile": 0.56, "covered": 0.42},
+ "file": "face_state_fp32.onnx", "params": 1520931, "bytes": 6095964,
+ "note": "D37 round 2. Only smile is taken from this model (it ties the rule on the 194 hand labels); eyes and covered stay on the D20 rules. FP32 because INT8 drifted up to 0.096. The .onnx is git-ignored: copy it from the Kaggle output (kernel hamxa296/keepr-face-state v3, outputs/face_state/)."}

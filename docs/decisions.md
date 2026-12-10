@@ -65,7 +65,7 @@ Paired against "sharpest" (exact McNemar): locked 9 wins vs 4 losses, p = 0.27; 
 
 ---
 
-## D37 · Our own face-state CNN (eyes open / smiling / covered): round 1 fails to transfer for eyes and covered (10 Dec 2026)
+## D37 · Our own face-state CNN (eyes open / smiling / covered): smile ships, eyes and covered do not transfer (10 Dec 2026)
 
 **What.** hamza's professor dislikes off-the-shelf parts, so we trained our own face-state model to replace the D20 rules (EAR >= 0.204 for eyes, MediaPipe smile blendshape >= 0.338). `src/keepr/face_state.py`: MobileNetV3-Small (ImageNet init, 1.52 M params), 112-px **grey** face crop (square on the 478-point mesh box, 1.1x), 3 sigmoid outputs. Data: CEW closed eyes (1,186), CelebA (23,863; Smiling, eyes open = not Narrow_Eyes), and "covered" from synthetic occluders pasted on the fly (hands, sunglasses, masks, patches of other photos; a covered region's own label is dropped). Thresholds fit on a 15% held-out split, never on the hand labels. Kaggle T4, 15 epochs x 11 s. The face detector (BlazeFace + FaceLandmarker) and face-ID (MobileFaceNet) stay pretrained, as fixed components. App wiring is in (`app/lib/eyes.ts`), falls back to the rules when the model file is absent.
 
@@ -84,6 +84,8 @@ Paired against "sharpest" (exact McNemar): locked 9 wins vs 4 losses, p = 0.27; 
 **Alternatives.** A head on the EffB0 scorer (sees the whole photo at 224 px, faces are tiny; a second pass per face is slow); fine-tuning MediaPipe's blendshape net (not trainable from the web, still theirs); a public occluded-face set (none we found matches party/portrait photos and has eye labels).
 
 **Why.** Own, small (1.6 MB), fast per face, and the hand-labelled check keeps it honest: a 0.99 val score would have looked like success without it.
+
+**Round 2 and what ships (hamza chose "round 2 for eyes, ship smile", 10 Dec).** Added 1,939 real Phototriage faces with *confident* rule labels (EAR < 0.16 closed, > 0.26 open; smile score > 0.6 / < 0.1; cut-offs fixed before any check-set look; every photo holding a check-set face excluded). Check set (`results/face_state/report_r2.txt`): eyes 0.589 bal. acc (rule 0.724), smile **0.827** (rule 0.831, AUC 0.909), covered 0.529. The net now agrees with the rule on held-out real faces (0.95) yet still misses the hand labels, so the rule's confident cases are not where it is wrong; eyes need human-labelled real closed-eye faces we do not have. **Shipped:** smile from our model (ties the rule, and it is ours); eyes and covered stay on the D20 rules (`app/public/models/face_state.json` "use": ["smile"]). FP32 file (6.1 MB): weights-only INT8 drifted 0.096 and dynamic INT8 0.599 on this small net. Next step if time allows: a few hundred hand-labelled real closed-eye faces.
 
 ---
 
