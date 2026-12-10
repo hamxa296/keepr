@@ -1,0 +1,7 @@
+factor,runs,val_all,val_all_mean,val_all_sd,n_metrics,val_hi_mean,val_hi_sd,test_hi_mean,test_hi_sd,test_ece_raw_mean,test_ece_raw_sd
+"Baseline EffB0, 224 px, hard labels, independent aug (D27)",baseline_effb0/20261204_effb0_s0e4 baseline_effb0/20261129_effb0_s1 baseline_effb0/20261129_effb0_s2,"[0.651, 0.657, 0.658]",0.656,0.004,3,0.712,0.007,0.714,0.019,0.108,0.057
+Backbone: EfficientNet-B2 (7.7M),ablations/20261209_effb2_s0 ablations/20261205_effb2_s1 ablations/20261209_effb2_s2,"[0.64, 0.656, 0.643]",0.646,0.008,1,0.71,nan,0.707,nan,0.086,nan
+Input size: 288 px,ablations/20261209_effb0_288_s0 ablations/20261205_effb0_288_s1 ablations/20261209_effb0_288_s2,"[0.654, 0.662, 0.66]",0.658,0.004,1,0.732,nan,0.721,nan,0.116,nan
+Augmentation: shared crop/flip per pair,ablations/20261209_effb0_shared_s0 ablations/20261205_effb0_shared_s1 ablations/20261209_effb0_shared_s2,"[0.653, 0.657, 0.673]",0.661,0.011,1,0.731,nan,0.738,nan,0.144,nan
+Loss: soft labels (vote fraction),ablations/20261205_effb0_soft_s0 ablations/20261205_effb0_soft_s1 ablations/20261205_effb0_soft_s2,"[0.664, 0.662, 0.668]",0.665,0.003,3,0.725,0.018,0.717,0.003,0.049,0.011
+Teacher: CLIP-L + SigLIP2 feature KD (D25),r3b/20261205_effb0fkd_l14sig_s0 r3a/20261205_effb0fkd_l14sig_s1 r3b/20261205_effb0fkd_l14sig_s2,"[0.7, 0.688, 0.695]",0.694,0.006,3,0.774,0.006,0.76,0.013,0.071,0.004

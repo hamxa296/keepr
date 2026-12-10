@@ -1,0 +1,28 @@
+{
+ "val": {
+  "n_hi": 642,
+  "acc_baseline": 0.7072,
+  "acc_kd": 0.7788,
+  "diff": 0.0717,
+  "kd_right_base_wrong": 90,
+  "base_right_kd_wrong": 44,
+  "mcnemar_p": 9e-05,
+  "ci95": [
+   0.0358,
+   0.1075
+  ]
+ },
+ "test": {
+  "n_hi": 289,
+  "acc_baseline": 0.699,
+  "acc_kd": 0.7474,
+  "diff": 0.0484,
+  "kd_right_base_wrong": 41,
+  "base_right_kd_wrong": 27,
+  "mcnemar_p": 0.11425,
+  "ci95": [
+   -0.0069,
+   0.1038
+  ]
+ }
+}
