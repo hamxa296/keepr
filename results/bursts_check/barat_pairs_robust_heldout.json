@@ -1,0 +1,9 @@
+{
+ "ckpt": "best.pt",
+ "clear_pairs": 46,
+ "clear_acc": 0.63,
+ "clear_committed": 0.196,
+ "clear_acc_when_committed": 0.778,
+ "ties": 358,
+ "ties_not_sure": 0.936
+}

@@ -35,6 +35,20 @@ Every scorer, including the strongest teacher, is at chance, so the labels in th
 
 Run 2 is the honesty check: damage types never seen in training still improve (noise 0.52 → 1.00, JPEG 0.79 → 0.92), so the gain is not just memorising the generator. Wedding-burst numbers stay at noise level (n = 34, near-ties), as expected. "Not sure" on ties drops because scores spread out; the temperature is re-fitted on Phototriage val before export. Phototriage val/test of run 1: Kaggle `keepr-adapt-eval` (pending).
 
+**Phototriage check of the wedding-only model (Kaggle CPU `keepr-adapt-eval-cpu`, official evaluator).** Val hi 0.779 → 0.754, val all 0.700 → 0.669, test hi 0.745 → 0.734. It forgets Phototriage (the wedding pairs are mostly ties, i.e. noise), so it is not shipped.
+
+**Option A: robustness fine-tune on Phototriage itself (`scripts/adapt_phototriage.py`, Kaggle T4 `keepr-robust`, commit e57aef5).** Start from the locked model; each step = 16 Phototriage train pairs + 16 synthetic clean-vs-damaged pairs from Phototriage train photos; same BN freeze / L2-SP / lr 2e-5; 1,500 steps, eval every 250. No private data in training; wedding photos are test only. **Selection rule, fixed before any phone result:** among eval steps with val all-pairs within 1 pt of step 0, take the best val_syn (clean-over-damaged accuracy on 300 Phototriage *val* photos). A first run selected by "beat step-0 val all", which can never happen because the locked checkpoint is already the val optimum, so it saved nothing (failure, fixed). Two variants: all 7 damage kinds, and a held-out variant without noise/JPEG.
+
+| (official evaluator; T refit on val) | val hi | val all | test hi | test all | wedding synthetic mean | overexp. | noise | JPEG q10 | ties "Not sure" | 46 clear pairs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Locked | 0.779 | 0.700 | 0.745 | 0.644 | 0.813 | 0.53 | 0.52 | 0.79 | 0.90 | 0.61 |
+| robust_heldout (step 250 of 1,500) | 0.784 | 0.700 | 0.769 | 0.677 | 0.950 | 1.00 | 0.97 | 0.68 | 0.94 | 0.63 |
+| robust_all (step 1,500) | 0.773 | 0.678 | 0.772 | 0.667 | 0.999 | 1.00 | 1.00 | 0.99 | 0.93 | 0.59 |
+
+The internal 256-px eval in the training script and the official evaluator (full-size decode) differ by up to 1.5 pts on val all (robust_all step 1,500: 0.693 vs 0.678); the rule is applied with the official numbers, so robust_all at 1,500 fails it. Its step 250 was within the margin internally (val all 0.700, val_syn 0.973), so it was re-run stopped there (`keepr-robust250`): official val hi 0.771, val all 0.686 (−1.4, fails the rule), test hi 0.769, test all 0.683, wedding synthetic 0.992 (JPEG q10 0.95).
+
+**Final model: robust_heldout** (`20261210_effb0_robust_s0_best.pt`, private Kaggle dataset `hamxa296/keepr-final-robust`; T = 1.383 refit on val). It is the only variant that passes the pre-set rule with the official evaluator, matches or beats the locked model on every Phototriage number (val hi +0.5, val all ±0, test hi +2.4, test all +3.3; test ECE 0.067 raw), raises the wedding synthetic-miss mean from 0.81 to 0.95 and "Not sure" on hamza's ties from 0.90 to 0.94. Its known gap is extreme JPEG (q10: 0.68 vs 0.79 locked), a damage kind it never trained on; ordinary messenger recompression is much milder. robust_all / robust_all250 are reported as ablations (more robust, −1.4 to −2.2 val all). Exported for the app (`python -m keepr.export`; INT8-weights 4.3 MB). Metrics: `results/robust/`. One seed only: the 3-seed headline (D25) stays the locked model's; this is a robustness fine-tune of seed 0. The teammate's gallery set is scored once with this checkpoint, using the `_allgood` protocol.
+
 **Alternatives.** Teacher pseudo-labels on the 362 bursts (teacher at chance there); more hand labels (87% would be ties); MobileCLIP2 KD on wedding dev (same problem); face-aware fusion (eyes/smile 0.76–0.79 heads, but the wedding labels can't measure it).
 
 **What it gives us.** A test that can actually fail (known-answer damage), a measured fix for the D26 brightness bias, and a fair protocol for the teammate's single final rerun: mark all-good bursts, report pairwise and "Not sure" alongside top-1.

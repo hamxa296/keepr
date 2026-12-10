@@ -1,0 +1,68 @@
+{
+ "best": {
+  "step": 250,
+  "val_all": 0.7101,
+  "val_hi": 0.7913,
+  "test_all": 0.6729,
+  "test_hi": 0.7682,
+  "val_syn": 0.9571
+ },
+ "history": [
+  {
+   "step": 0,
+   "val_all": 0.7022,
+   "val_hi": 0.7741,
+   "test_all": 0.6522,
+   "test_hi": 0.7474,
+   "val_syn": 0.811
+  },
+  {
+   "step": 250,
+   "val_all": 0.7101,
+   "val_hi": 0.7913,
+   "test_all": 0.6729,
+   "test_hi": 0.7682,
+   "val_syn": 0.9571
+  },
+  {
+   "step": 500,
+   "val_all": 0.6899,
+   "val_hi": 0.7664,
+   "test_all": 0.646,
+   "test_hi": 0.7474,
+   "val_syn": 0.9529
+  },
+  {
+   "step": 750,
+   "val_all": 0.6855,
+   "val_hi": 0.757,
+   "test_all": 0.6398,
+   "test_hi": 0.737,
+   "val_syn": 0.9419
+  },
+  {
+   "step": 1000,
+   "val_all": 0.6925,
+   "val_hi": 0.7664,
+   "test_all": 0.6584,
+   "test_hi": 0.7543,
+   "val_syn": 0.9533
+  },
+  {
+   "step": 1250,
+   "val_all": 0.6934,
+   "val_hi": 0.7586,
+   "test_all": 0.677,
+   "test_hi": 0.7612,
+   "val_syn": 0.949
+  },
+  {
+   "step": 1500,
+   "val_all": 0.689,
+   "val_hi": 0.7648,
+   "test_all": 0.677,
+   "test_hi": 0.7682,
+   "val_syn": 0.9424
+  }
+ ]
+}

@@ -25,8 +25,9 @@ python scripts/group_bursts.py --src <photos> --dst <root>
 
 ## 2. Checkpoint
 
-Download the final checkpoint from the private Kaggle dataset `hamxa296/keepr-final-ckpt`
-(ask hamza for access), e.g. `python -m kaggle datasets download hamxa296/keepr-final-ckpt -p kout_final --unzip`.
+Download the final checkpoint from the private Kaggle dataset `hamxa296/keepr-final-robust`
+(ask hamza for access), e.g. `python -m kaggle datasets download hamxa296/keepr-final-robust -p kout_final --unzip`.
+Score with `--temp 1.383` (its fitted temperature). The older locked model is `hamxa296/keepr-final-ckpt`.
 
 ## 3. Optional: dev set and blend tuning
 
