@@ -1,0 +1,40 @@
+{
+ "ckpt": "20261210_effb0_robust_s0_best.pt",
+ "val_acc_ckpt": 0.7101,
+ "all": {
+  "bursts": 30,
+  "top1": "9/30",
+  "top1_acc": 0.3,
+  "top1_chance": 0.32,
+  "pairs": 78,
+  "pairwise_acc": 0.615,
+  "answered": "12/30",
+  "top1_when_answered": 0.333
+ },
+ "posed": {
+  "bursts": 26,
+  "top1": "8/26",
+  "top1_acc": 0.308,
+  "top1_chance": 0.32,
+  "pairs": 68,
+  "pairwise_acc": 0.603,
+  "answered": "12/26",
+  "top1_when_answered": 0.333
+ },
+ "candid": {
+  "bursts": 4,
+  "top1": "1/4",
+  "top1_acc": 0.25,
+  "top1_chance": 0.321,
+  "pairs": 10,
+  "pairwise_acc": 0.7,
+  "answered": "0/4",
+  "top1_when_answered": null
+ },
+ "temperature": 1.383,
+ "not_sure_below": 0.6,
+ "allgood": {
+  "bursts": 0,
+  "said_not_sure": "0/0"
+ }
+}

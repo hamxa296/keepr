@@ -140,6 +140,15 @@ The internal 256-px eval in the training script and the official evaluator (full
 
 **Public real-blur row (`scripts/blur_bursts.py`, Kaggle `kwentar/blur-dataset`, 10 Dec).** 350 scenes, each shot sharp, defocused and motion-blurred with a real phone (264) or camera (86), used as 3-shot bursts whose keeper is the sharp shot (chance 0.33). Locked: top-1 0.997, sharp-vs-defocus 0.997, sharp-vs-motion 1.000, "Not sure" on 0.9%. Final: identical top-1/pairwise, "Not sure" on 0.6%. Real blur is a solved case for both models (ceiling), so this row confirms the D31 synthetic result on real optics but cannot separate the two models; the differences show only on overexposure, noise and compression (synthetic test) and on Phototriage test.
 
+**Shifted test (task 6), scored once with the final model (10 Dec).** The teammate's own phone-gallery bursts (30 bursts, 26 posed / 4 candid; photos stay on her machine, `results/bursts_check/teammate_shifted_final.json`), final model, T = 1.383. No burst was marked `_allgood`, so all 30 count as having a single right answer even though she judged most shots acceptable.
+
+| Model | top-1 (chance 0.32) | pairwise (78 pairs) | answered ("sure") | top-1 when answered |
+|---|---|---|---|---|
+| Locked (8 Dec, same set) | 7/30 = 0.23 | 0.577 | — | — |
+| **Final** | **9/30 = 0.30** | **0.615** | 12/30 | 0.33 |
+
+Posed 8/26 (pairwise 0.603), candid 1/4 (0.70). Pairwise is above 0.5 (about 2 SE on 78 non-independent pairs), top-1 is at chance. Reading: like the wedding sets, these bursts are mostly near-ties (her own description: "almost perfect"), so top-1 cannot be high for any scorer (D31 diagnosis: even the 0.83 teacher and random are at chance on such bursts). The model said "Not sure" on 18 of 30, which is the intended behaviour for near-ties. No tuning was done on this set; it was scored once. This is a limitation for the report: on clean phone bursts that differ in expression or pose, not quality, the model does not reproduce a person's pick.
+
 **Alternatives.** Teacher pseudo-labels on the 362 bursts (teacher at chance there); more hand labels (87% would be ties); MobileCLIP2 KD on wedding dev (same problem); face-aware fusion (eyes/smile 0.76–0.79 heads, but the wedding labels can't measure it).
 
 **What it gives us.** A test that can actually fail (known-answer damage), a measured fix for the D26 brightness bias, and a fair protocol for the teammate's single final rerun: mark all-good bursts, report pairwise and "Not sure" alongside top-1.
