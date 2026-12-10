@@ -4,6 +4,44 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D40 · Explainability: no brightness shortcut, a partial sharpness cue, 5 failure types from Grad-CAM (10 Dec 2026)
+
+**What.** `scripts/explain.py` on the final model (robust_heldout), Phototriage test pairs, Kaggle CPU kernel keepr-explain v3 (commit c43ceda). Outputs in `results/explain/` (shortcut.json, failures.csv, test_cues.csv, cam_failures/, cam_correct/). Grad-CAM = gradient of the per-photo score w.r.t. the last conv map (EffB0 bn2).
+
+**Shortcut check (hi-agree test, n=289, acc 0.768).**
+
+| Cue | "pick the higher" rule acc | model follows cue | model acc when humans follow cue / go against it |
+|---|---|---|---|
+| Brightness | 0.474 | 0.505 | 0.774 / 0.763 |
+| Contrast | 0.446 | 0.532 | 0.830 / 0.719 |
+| Sharpness (edge variance) | 0.574 | 0.619 | 0.837 / 0.675 |
+| Saturation | 0.592 | 0.574 | 0.784 / 0.746 |
+
+Logistic fit of the model's choice on [human label, brighter, sharper]: coefficients 0.73 / 0.005 / 0.49. **Brightness is not a shortcut** (the D26 brightness worry does not hold for the final model on Phototriage). **Sharpness is a partial shortcut**: it sways the pick even after the human label, and accuracy drops 16 pts when humans prefer the less sharp shot. Caveat: edge variance also measures texture/clutter, not only focus.
+
+**Five failure cases (most confident errors, hi-agree; cause → fix).**
+1. *Missed subject* (000556_01_03, 000556_02_03, both p≈0.8 wrong): humans pick the shot showing the bridge; the CAM on that photo is empty, the model rewards open sea/cliff. Cause: no notion of the scene's landmark/subject. Fix: stronger semantic teacher signal (CLIP/SigLIP region features in KD) or a subject-saliency cue.
+2. *Framing lost by the centre crop* (003403_01_02, 000819_01_02, 001116_01_02): near-duplicates, near-identical CAMs; the difference humans judge (an extra person at the edge, tighter crop) is partly cut off by Resize(224)+CenterCrop. Fix: letterboxed full-frame input or a wider crop at test time.
+3. *Posed big face beats a candid moment* (002952_01_03, p=0.90 wrong): CAM sits on a frontal face with a drawn-on doodle; humans prefer the candid two-person shot. Cause: frontal-face prior, no sense of interaction or edits. Fix: face-state/interaction cues (D33 order covers eyes, not this); flag edited overlays.
+4. *Night scenes* (004382_01_02): both photos dark, model prefers clutter over the lit landmark; matches the low-light stress drop (D39). Fix: low-light pairs in training, or abstain ("Not sure") more under low exposure.
+5. *Expression/moment* (002560_01_02 eating, 003927_01_03 face half out of frame): weak or background-focused CAMs, the model misses what the person is doing. Fix: face expression heads (smile/eyes from D20) as fusion inputs, as in the app's D33 order.
+
+---
+
+## D39 · Robustness and calibration of the final model: stress curves, OOD "Not sure", reliability (10 Dec 2026)
+
+**What.** `scripts/stress_test.py`, Kaggle keepr-stress v1 (T4, commit d176e2a), Phototriage test pairs. `results/stress/` (stress_metrics.json, stress_curves.csv/.png, reliability_final.png, reliability_bins.csv). T fitted on val = 1.42; "Not sure" = confidence < 0.6 (app rule).
+
+**Calibration (clean test).** acc all 0.673, hi 0.768, ECE 0.046. "Not sure" on 34% of pairs (30% of hi-agree, 40% of low-agree): accuracy 0.758 when it commits vs 0.509 when it abstains, so abstention removes near-coin-flips.
+
+**Both photos damaged (hi-agree acc at strength levels 1→4).** Blur σ1–5: 0.744 → 0.536; low light ×0.7–0.15: 0.737 → 0.588; JPEG q50–5: 0.744 → 0.651; occlusion 5–50%: 0.754 → 0.550. Blur and low light also raise "Not sure" (to 64%), so the model mostly knows it is unsure; occlusion does NOT (Not sure 22–35%, still committing at near-chance) — a calibration gap.
+
+**Photo vs its own damaged copy.** Blur, low light, strong occlusion: 0.96–1.00 at every level. JPEG q50: 0.45 and 5% occlusion 0.64 (mild damage barely changes the score; fine, these are near-invisible). JPEG q10/q5: 0.90/0.97.
+
+**OOD pairs ("Not sure" rate; in-domain reference 34%).** Noise 100%, text pages 100%, both very dark 84%, both heavily blurred 70%, flat colour 60%, gradients 60%. The pairwise confidence catches most junk inputs; flat colours/gradients slip through 40% of the time. Fix if needed: an input check (variance/edge energy) before ranking.
+
+---
+
 ## D38 · Best frame from a video: an extra application, beats the phone's middle frame, not yet proven better than "sharpest frame" (10 Dec 2026)
 
 **Why look at video.** The burst results (D30, D31) showed Keepr can't choose between already-good shots, because the choice comes down to taste. Frames of a phone video differ in exactly what Keepr learned from Phototriage: motion blur, half-blinks, mid-movement. So "best frame from a video" is a fair test of the technical-quality claim and a useful feature. It is not in the brief; we treat it as an extension, like task 15.

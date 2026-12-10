@@ -1,0 +1,42 @@
+{
+ "n_test": 483,
+ "n_hi": 289,
+ "model_acc_hi": 0.7682,
+ "brightness": {
+  "cue_rule_acc_hi": 0.474,
+  "model_follows_cue": 0.5052,
+  "humans_follow_cue": 0.4679,
+  "model_acc_hi_when_humans_follow": 0.7737,
+  "model_acc_hi_when_humans_go_against": 0.7632,
+  "spearman_model_vs_cue": -0.0287
+ },
+ "contrast": {
+  "cue_rule_acc_hi": 0.4464,
+  "model_follows_cue": 0.5321,
+  "humans_follow_cue": 0.4783,
+  "model_acc_hi_when_humans_follow": 0.8295,
+  "model_acc_hi_when_humans_go_against": 0.7188,
+  "spearman_model_vs_cue": 0.0935
+ },
+ "sharpness": {
+  "cue_rule_acc_hi": 0.5744,
+  "model_follows_cue": 0.619,
+  "humans_follow_cue": 0.5362,
+  "model_acc_hi_when_humans_follow": 0.8373,
+  "model_acc_hi_when_humans_go_against": 0.6748,
+  "spearman_model_vs_cue": 0.2977
+ },
+ "saturation": {
+  "cue_rule_acc_hi": 0.5917,
+  "model_follows_cue": 0.5735,
+  "humans_follow_cue": 0.5569,
+  "model_acc_hi_when_humans_follow": 0.7836,
+  "model_acc_hi_when_humans_go_against": 0.7458,
+  "spearman_model_vs_cue": 0.2362
+ },
+ "logit_model_choice_on_[human, brighter, sharper]": [
+  0.731,
+  0.005,
+  0.49
+ ]
+}
