@@ -184,7 +184,51 @@ export function checkTimes(items: GroupItem[], nowS?: number): TimeTrust {
     if (median(near) - median(rand) < MIN_PIXEL_AGREEMENT)
       return none("Shot times don't match the photos (photos next to each other in time look unrelated), so grouping uses content only.");
   }
-  return { trusted: true, reason: "", times };
+  return { trusted: true, reason: "", times: alignCameras(items, times) };
+}
+
+/**
+ * Second cameras often run minutes or an hour off the main one. For each other camera, every sampled
+ * photo votes for the offset to the main-camera photo it looks most like; the median vote is applied
+ * if it makes that camera's photos look more like their new time-neighbours (D41).
+ */
+export function alignCameras(items: GroupItem[], times: (number | null)[]): (number | null)[] {
+  const byCam = new Map<string, number[]>();
+  times.forEach((t, i) => t !== null && byCam.set(items[i].meta?.camera ?? "", [...(byCam.get(items[i].meta?.camera ?? "") ?? []), i]));
+  if (byCam.size < 2) return times;
+  const cams = [...byCam.entries()].sort((a, b) => b[1].length - a[1].length);
+  const main = cams[0][1].slice().sort((a, b) => times[a]! - times[b]!);
+  const out = times.slice();
+  const nearestLook = (i: number, t: number) => {
+    let lo = 0, hi = main.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (times[main[mid]]! < t) lo = mid + 1;
+      else hi = mid;
+    }
+    const js = [main[lo], main[Math.max(0, lo - 1)]];
+    return Math.max(...js.map((j) => look(items[i], items[j])));
+  };
+  for (const [, idx] of cams.slice(1)) {
+    const sample = idx.filter((_, k) => k % Math.max(1, Math.ceil(idx.length / 60)) === 0);
+    const votes: { off: number; s: number }[] = [];
+    for (const i of sample) {
+      let best = -Infinity, bj = -1;
+      for (const j of main) {
+        const v = look(items[i], items[j]);
+        if (v > best) [best, bj] = [v, j];
+      }
+      votes.push({ off: times[bj]! - times[i]!, s: best });
+    }
+    // the more confident half of the votes
+    const good = votes.sort((a, b) => b.s - a.s).slice(0, Math.max(1, Math.ceil(votes.length / 2)));
+    const off = median(good.map((v) => v.off));
+    if (Math.abs(off) < 60) continue;
+    const before = median(sample.map((i) => nearestLook(i, times[i]!)));
+    const after = median(sample.map((i) => nearestLook(i, times[i]! + off)));
+    if (after - before >= MIN_PIXEL_AGREEMENT) for (const i of idx) out[i] = times[i]! + off;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------

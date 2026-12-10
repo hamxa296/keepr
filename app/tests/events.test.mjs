@@ -251,3 +251,12 @@ test("EXIF reader: a block written by the e2e helper round-trips", async () => {
   assert.equal(m.time, Date.UTC(2026, 11, 5, 10, 0, 7) / 1000);
   assert.equal(m.camera, "Keepr Test");
 });
+
+test("second camera an hour off: its clock is shifted onto the main camera's", () => {
+  const { items, truth } = conference();
+  const skewed = items.map((it, i) => (i % 4 === 3 ? { ...it, meta: { ...it.meta, camera: "Phone", time: it.meta.time + 3600 } } : it));
+  const st = buildStructure(skewed);
+  assert.equal(st.trust.trusted, true);
+  assert.ok(Math.abs(st.trust.times[3] - items[3].meta.time) < 120);
+  assert.equal(ari(labels(st.scenes, items.length), truth.scene), 1);
+});

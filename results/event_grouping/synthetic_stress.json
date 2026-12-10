@@ -1,0 +1,166 @@
+{
+ "truth": {
+  "photos": 202,
+  "events": 3,
+  "scenes": 5,
+  "persons": 14
+ },
+ "rows": [
+  {
+   "condition": "clean",
+   "config": "visual only",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 0.254,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 4,
+   "ms": 84.8
+  },
+  {
+   "condition": "clean",
+   "config": "+ time",
+   "time_trusted": true,
+   "events_ari": 1,
+   "scenes_ari": 1,
+   "persons_ari": 0.472,
+   "n_events": 3,
+   "n_scenes": 5,
+   "n_persons": 5,
+   "ms": 22.5
+  },
+  {
+   "condition": "clean",
+   "config": "+ time + faces",
+   "time_trusted": true,
+   "events_ari": 1,
+   "scenes_ari": 1,
+   "persons_ari": 1,
+   "n_events": 3,
+   "n_scenes": 5,
+   "n_persons": 14,
+   "ms": 18.9
+  },
+  {
+   "condition": "transfer",
+   "config": "+ time",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 0.254,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 4,
+   "ms": 76.6
+  },
+  {
+   "condition": "transfer",
+   "config": "+ time + faces",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 1,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 14,
+   "ms": 96.9
+  },
+  {
+   "condition": "stripped (all)",
+   "config": "+ time",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 0.254,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 4,
+   "ms": 76.8
+  },
+  {
+   "condition": "stripped (all)",
+   "config": "+ time + faces",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 1,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 14,
+   "ms": 92.7
+  },
+  {
+   "condition": "stripped (50%)",
+   "config": "+ time",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 0.254,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 4,
+   "ms": 92.7
+  },
+  {
+   "condition": "stripped (50%)",
+   "config": "+ time + faces",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 1,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 14,
+   "ms": 105.2
+  },
+  {
+   "condition": "phone clock +1 h",
+   "config": "+ time",
+   "time_trusted": true,
+   "events_ari": 1,
+   "scenes_ari": 1,
+   "persons_ari": 0.472,
+   "n_events": 3,
+   "n_scenes": 5,
+   "n_persons": 5,
+   "ms": 17.8
+  },
+  {
+   "condition": "phone clock +1 h",
+   "config": "+ time + faces",
+   "time_trusted": true,
+   "events_ari": 1,
+   "scenes_ari": 1,
+   "persons_ari": 1,
+   "n_events": 3,
+   "n_scenes": 5,
+   "n_persons": 14,
+   "ms": 17
+  },
+  {
+   "condition": "shuffled",
+   "config": "+ time",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 0.254,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 4,
+   "ms": 89.9
+  },
+  {
+   "condition": "shuffled",
+   "config": "+ time + faces",
+   "time_trusted": false,
+   "events_ari": 0,
+   "scenes_ari": 0.639,
+   "persons_ari": 1,
+   "n_events": 1,
+   "n_scenes": 4,
+   "n_persons": 14,
+   "ms": 100.6
+  }
+ ]
+}
