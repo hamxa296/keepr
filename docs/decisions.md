@@ -147,7 +147,9 @@ The internal 256-px eval in the training script and the official evaluator (full
 | Locked (8 Dec, same set) | 7/30 = 0.23 | 0.577 | — | — |
 | **Final** | **9/30 = 0.30** | **0.615** | 12/30 | 0.33 |
 
-Posed 8/26 (pairwise 0.603), candid 1/4 (0.70). Pairwise is above 0.5 (about 2 SE on 78 non-independent pairs), top-1 is at chance. Reading: like the wedding sets, these bursts are mostly near-ties (her own description: "almost perfect"), so top-1 cannot be high for any scorer (D31 diagnosis: even the 0.83 teacher and random are at chance on such bursts). The model said "Not sure" on 18 of 30, which is the intended behaviour for near-ties. No tuning was done on this set; it was scored once. This is a limitation for the report: on clean phone bursts that differ in expression or pose, not quality, the model does not reproduce a person's pick.
+Posed 8/26 (pairwise 0.603), candid 1/4 (0.70). Pairwise is above 0.5 (about 2 SE on 78 non-independent pairs), top-1 is at chance. Reading: like the wedding sets, these bursts are mostly near-ties (her own description: "almost perfect"), so top-1 cannot be high for any scorer (D31 diagnosis: even the 0.83 teacher and random are at chance on such bursts). The model said "Not sure" on 18 of 30, which is the intended behaviour for near-ties. No tuning was done on this set; it was scored once.
+
+**Report-facing shifted sets (hamza's decision, 10 Dec).** The report's shifted-test section uses (1) the public real-blur burst set (350 scenes, top-1 0.997 for the final model) and (2) the damaged-copy test on real phone photos (mean 0.95; overexposure 1.00, noise 0.97 never trained on). The teammate's gallery result above is kept in this log only, not in the report: with no bursts marked `_allgood`, its near-tie bursts have no single correct answer, so top-1 there does not measure the model (D31 diagnosis).
 
 **Alternatives.** Teacher pseudo-labels on the 362 bursts (teacher at chance there); more hand labels (87% would be ties); MobileCLIP2 KD on wedding dev (same problem); face-aware fusion (eyes/smile 0.76–0.79 heads, but the wedding labels can't measure it).
 
