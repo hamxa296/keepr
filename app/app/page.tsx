@@ -7,7 +7,7 @@ import type { InferenceSession } from "onnxruntime-web";
 import { THRESHOLD, groupBursts, similarity } from "@/lib/bursts";
 import { type FaceChecker, createEyeChecker } from "@/lib/eyes";
 import { createFaceEmbedder } from "@/lib/faceid";
-import { type Photo, processPhotos, sortPhotos } from "@/lib/library";
+import { type Photo, median, processPhotos, sortPhotos, warmUp } from "@/lib/library";
 import { type ScorerMeta, createSession, enableOrtProxy, loadScorerMeta, shippedModelUrl } from "@/lib/ort";
 import { type Burst, type FaceRank, defaultKeeps, faceOrder, reviewBurst } from "@/lib/review";
 
@@ -44,7 +44,8 @@ export default function Home() {
   const [meta, setMeta] = useState<ScorerMeta | null>(null);
   const [stage, setStage] = useState<Stage>("loading");
   const [error, setError] = useState("");
-  const [progress, setProgress] = useState({ done: 0, total: 0, ms: 0 });
+  // ms: median scorer time per photo (preprocessing + model); faceMs: median face-check time per photo
+  const [progress, setProgress] = useState({ done: 0, total: 0, ms: 0, faceMs: 0 });
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [failed, setFailed] = useState<string[]>([]);
   const [threshold, setThreshold] = useState(THRESHOLD.initial);
@@ -69,6 +70,9 @@ export default function Home() {
         eyeChecker.current = await createEyeChecker().catch(() => null);
         // Face-ID for the person split (D34); optional too: without it, bursts are grouped as before.
         faceEmbedder.current = eyeChecker.current ? await createFaceEmbedder() : null;
+        // Warm-up (D36): the first inference of each model pays one-off set-up (~0.5 s for the scorer),
+        // which would otherwise land on the first photo and inflate the per-photo time.
+        await warmUp(s, m?.size ?? 224, eyeChecker.current, faceEmbedder.current).catch(() => undefined);
         if (cancelled) return;
         setStage("ready");
       } catch (e) {
@@ -91,15 +95,18 @@ export default function Home() {
       setPhotos([]);
       setTouched(false);
       setStage("scoring");
-      setProgress({ done: 0, total: files.length, ms: 0 });
-      let msSum = 0;
+      setProgress({ done: 0, total: files.length, ms: 0, faceMs: 0 });
+      const ms: number[] = [], faceMs: number[] = [];
       const res = await processPhotos(
         session.current,
         meta,
         files,
         (done, total, p) => {
-          if (p) msSum += p.ms;
-          setProgress({ done, total, ms: msSum / Math.max(1, done) });
+          if (p) {
+            ms.push(p.ms);
+            faceMs.push(p.stages.find + p.stages.mesh + p.stages.faceId);
+          }
+          setProgress({ done, total, ms: median(ms), faceMs: median(faceMs) });
         },
         cancel.current,
         eyeChecker.current,
@@ -305,7 +312,9 @@ export default function Home() {
             />
           </div>
           <p className="mt-3 text-sm tabular-nums text-muted">
-            {progress.ms > 0 ? `${progress.ms.toFixed(0)} ms per photo, on this device` : "Starting…"}
+            {progress.ms > 0
+              ? `${progress.ms.toFixed(0)} ms per photo for the model, ${progress.faceMs.toFixed(0)} ms for the face checks, on this device`
+              : "Starting…"}
           </p>
           <button onClick={reset} className="btn-ghost mt-6">
             Cancel
@@ -372,7 +381,8 @@ export default function Home() {
           </div>
 
           <p className="mt-10 text-center text-xs text-muted">
-            Model {meta?.run ?? "Keepr scorer"} · {progress.ms.toFixed(0)} ms per photo on this device · nothing
+            Model {meta?.run ?? "Keepr scorer"} · {progress.ms.toFixed(0)} ms per photo for the model,{" "}
+            {progress.faceMs.toFixed(0)} ms for the face checks (medians, this device) · nothing
             was uploaded
           </p>
         </section>

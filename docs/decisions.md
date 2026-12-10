@@ -4,6 +4,22 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D36 · Per-photo speed: face finding cut from ~1 s to ~20 ms on burst shots; warm-up; speed shown per stage (10 Dec 2026)
+
+**What.** hamza saw "100+ ms per photo". Profiled per stage in the cloud container (headless Chromium, 4 shared cores, so absolute numbers are noisy and slower than his laptop). The number the app showed was the scorer only (resize + EffB0), averaged over all photos including the cold first one; the D35 face checks were not even in it. Findings and changes:
+1. **Cold start.** The first scorer run cost 542 ms (one-off set-up), which inflated the average. Now every model runs once on a blank input at load (`warmUp`): first photo 130 ms. The app now shows **medians**, split as "model" and "face checks".
+2. **Face finding was the real cost:** 730–1400 ms per photo (≈115 BlazeFace calls at ~8 ms each). Now (a) zoom levels stop at the first level that finds a face, (b) tiles are drawn at BlazeFace's own 128 px input from a 1024 px copy, and (c) each photo first looks where the faces were in the previous photo (burst shots look alike) and only searches everywhere if that finds fewer faces. Result: 6–32 ms on later shots of a burst and on photos with a big face; 400–500 ms on the first shot of a small-face burst; ~1 s on a no-face photo after a photo with faces (the full search has to rule out small faces).
+3. **Per face:** mesh + eye/smile/blur ~40–60 ms, face-ID ~30–60 ms (cloud). Median face checks on a 1-face burst: ~95–105 ms per photo.
+4. Tried and rejected: feeding the scorer the 1024 px copy. It changed scores by up to 0.15 and saved no time (the shrink costs what the direct resize did), so the scorer keeps the exact export preprocessing (D12).
+
+**Scorer speed.** Its code path is unchanged: 46–150 ms warm in the noisy cloud container; on hamza's laptop it measured 63 ms (D12) and should be re-read from the app's new "model" figure. The ≤100 ms brief target applies to the model; the face checks are an extra stage, reported separately.
+
+**Alternatives.** Running face checks in a worker in parallel with the scorer (same CPU total, messier timing); skipping face checks on near-duplicate no-face shots (the scorer embed is too quality-sensitive to tell "same scene": demo cats 0.34–0.94); BlazeFace full-range (not packaged for MediaPipe Tasks web).
+
+**Why.** Keep every face checked (hamza's requirement) while paying for the full search only when a burst starts or the faces move.
+
+---
+
 ## D35 · Face checks find small faces: tiled BlazeFace, then each face meshed on a full-resolution zoom (10 Dec 2026)
 
 **What.** hamza ran D33/D34 on a certificate-ceremony folder (full-body shots, presenter + changing recipient) and saw no change: 14 photos of different recipients in one burst, no face tags at all. Cause: the FaceLandmarker's own detector, run on the whole photo at 1280 px, found **no faces**, so both face rules had nothing to work with. Reproduced in the cloud by shrinking the test portrait into a 4000×3000 frame (face ~5–7% of the short side): 0 faces before, 1 face after. Fix (`app/lib/eyes.ts`, `app/lib/facedetect.ts`): find faces with BlazeFace on the whole photo plus overlapping tiles (½, ¼, ⅙ of the short side, the /faces page method from D10, now shared), then cut each face out of the full-resolution photo with 2.2× context, mesh it at 256 px, and run the eye / smile / blur / face-ID checks on that. Faces narrower than 40 px in the original, or under 40% of the largest face's width (bystanders), are not judged. Sharpness is still read from the original pixels with one resample to 112 px, so D20's threshold keeps its meaning (demo shots: same blurry/sharp calls as before).

@@ -6,7 +6,8 @@
 // mouthSmileLeft/Right blendshapes >= 0.3378 (fit on CelebA Smiling, D20). The burst pick uses these
 // counts before image quality (lib/review.ts, D33).
 import type { FaceDetector, FaceLandmarker } from "@mediapipe/tasks-vision";
-import { createFaceDetector, detectTiled } from "@/lib/facedetect";
+import { shrink } from "@/lib/images";
+import { type Box, createFaceDetector, detectNear, detectTiled } from "@/lib/facedetect";
 import { alignFace } from "@/lib/faceid";
 
 export const EAR_OPEN = 0.204;
@@ -65,9 +66,9 @@ export function ear(pts: Pt[], idx: number[]) {
 
 export type FaceChecker = { lm: FaceLandmarker; det: FaceDetector };
 
-/** Faces are found with tiled BlazeFace on the photo shrunk to this long side, then each face is re-read
- * from the full-resolution photo. */
-const DETECT_SIDE = 2048;
+/** Faces are found with tiled BlazeFace on the photo shrunk to this long side (`work`, shared with the
+ * scorer), then each face is re-read from the full-resolution photo. */
+export const DETECT_SIDE = 1024; // a 1/6 tile of a 4:3 photo is then 128 px, BlazeFace's own input size
 /** Each face is cut out with this much context around its box and meshed at FACE_CROP px. */
 const MARGIN = 2.2;
 const FACE_CROP = 256;
@@ -77,7 +78,7 @@ const MIN_FACE_PX = 40;
 const MAIN_FACE_SHARE = 0.4;
 
 export function checkEyes(fc: FaceChecker, bmp: ImageBitmap): Eyes {
-  return checkFaces(fc, bmp, false).eyes;
+  return checkFaces(fc, bmp, shrink(bmp, DETECT_SIDE), false).eyes;
 }
 
 /** Eye/smile/blur counts for every main face, plus (when asked) an aligned ArcFace crop of every sharp
@@ -86,13 +87,24 @@ export function checkEyes(fc: FaceChecker, bmp: ImageBitmap): Eyes {
  * stage shots); each face is then meshed on its own zoomed-in crop of the full-resolution photo.
  * Blurred faces get no crop: blur pulls same-person similarity down toward the cut-off (0.37 on the
  * blurred demo shots vs 0.96+ sharp), so they would cause false splits. */
-export function checkFaces(fc: FaceChecker, bmp: ImageBitmap, wantCrops: boolean): { eyes: Eyes; crops: Float32Array[] } {
-  const k = Math.min(1, DETECT_SIDE / Math.max(bmp.width, bmp.height));
-  const work = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
-  work.getContext("2d")!.drawImage(bmp, 0, 0, work.width, work.height);
-  type Found = { c: OffscreenCanvas; pts: Pt[]; orig: Pt[]; smile: number; cx: number; cy: number; width: number };
+export function checkFaces(
+  fc: FaceChecker,
+  bmp: ImageBitmap,
+  work: OffscreenCanvas,
+  wantCrops: boolean,
+  hint: Box[] = [],
+): { eyes: Eyes; crops: Float32Array[]; boxes: Box[]; ms: { find: number; mesh: number } } {
+  const t0 = performance.now();
+  const k = work.width / bmp.width;
+  type Found = { box: Box; c: OffscreenCanvas; pts: Pt[]; orig: Pt[]; smile: number; cx: number; cy: number; width: number };
   const found: Found[] = [];
-  for (const b of detectTiled(fc.det, work)) {
+  // Shots in a burst look alike, so first look where the faces were in the previous photo (hint, as
+  // fractions of the photo's width and height); only if that finds fewer faces, search everywhere (D36).
+  const scaled = (b: Box, fx: number, fy = fx) => ({ ...b, x: b.x * fx, y: b.y * fy, w: b.w * fx, h: b.h * fy });
+  let boxes = hint.length ? detectNear(fc.det, work, hint.map((b) => scaled(b, work.width, work.height))) : [];
+  if (boxes.length < hint.length || !boxes.length) boxes = detectTiled(fc.det, work, { stopAtFirstHit: true });
+  const t1 = performance.now();
+  for (const b of boxes) {
     const side = (Math.max(b.w, b.h) * MARGIN) / k;
     const bx = (b.x + b.w / 2) / k, by = (b.y + b.h / 2) / k;
     const c = new OffscreenCanvas(FACE_CROP, FACE_CROP);
@@ -115,13 +127,15 @@ export function checkFaces(fc: FaceChecker, bmp: ImageBitmap, wantCrops: boolean
     const bs = res.faceBlendshapes?.[best]?.categories ?? [];
     const sm = bs.filter((x) => x.categoryName.startsWith("mouthSmile")).map((x) => x.score);
     const toOrig = (p: Pt) => ({ x: bx - side / 2 + (p.x * side) / FACE_CROP, y: by - side / 2 + (p.y * side) / FACE_CROP });
-    found.push({ c, pts, orig: pts.map(toOrig), smile: sm.length ? sm.reduce((a, v) => a + v, 0) / sm.length : 0, cx, cy, width });
+    found.push({ box: scaled(b, 1 / work.width, 1 / work.height), c, pts, orig: pts.map(toOrig), smile: sm.length ? sm.reduce((a, v) => a + v, 0) / sm.length : 0, cx, cy, width });
   }
   const largest = Math.max(0, ...found.map((f) => f.width));
   const crops: Float32Array[] = [];
+  const kept: Box[] = [];
   let faces = 0, closed = 0, blurry = 0, smiles = 0;
   for (const f of found) {
     if (f.width < MIN_FACE_PX || f.width < MAIN_FACE_SHARE * largest) continue;
+    kept.push(f.box);
     // sharpness straight from the original pixels (one resample to 112 px, as in face_labels.blur_var)
     const xs = f.orig.map((p) => p.x), ys = f.orig.map((p) => p.y);
     const x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys));
@@ -136,7 +150,7 @@ export function checkFaces(fc: FaceChecker, bmp: ImageBitmap, wantCrops: boolean
     if ((ear(f.pts, LEFT_EYE) + ear(f.pts, RIGHT_EYE)) / 2 < EAR_OPEN) closed++;
     if (f.smile >= SMILE_MIN) smiles++;
   }
-  return { eyes: { faces, closed, blurry, smiles }, crops };
+  return { eyes: { faces, closed, blurry, smiles }, crops, boxes: kept, ms: { find: t1 - t0, mesh: performance.now() - t1 } };
 }
 
 /** Variance of the 4-neighbour Laplacian of the face crop, grey, resized to 112x112 first

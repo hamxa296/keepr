@@ -12,6 +12,17 @@ export function decode(file: Blob): Promise<ImageBitmap> {
   return createImageBitmap(file, { imageOrientation: "from-image" });
 }
 
+/** The photo drawn with its long side at most `maxSide` px. The main page shrinks each photo once to
+ * 1024 px for the face finder, the thumbnail and the colour layout (D36). */
+export function shrink(img: CanvasImageSource & { width: number; height: number }, maxSide: number) {
+  const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const c = new OffscreenCanvas(Math.round(img.width * k), Math.round(img.height * k));
+  const ctx = c.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
 /**
  * torchvision-style eval transform: resize the short side to `resize`, centre-crop `size`,
  * scale to [0, 1], ImageNet-normalise, NCHW float32.

@@ -43,9 +43,9 @@ export function mergeBoxes(boxes: Box[]) {
   return kept;
 }
 
-export function tiles(w: number, h: number) {
+export function tiles(w: number, h: number, fractions = TILE_FRACTIONS) {
   const out: { x: number; y: number; s: number }[] = [];
-  for (const f of TILE_FRACTIONS) {
+  for (const f of fractions) {
     const s = Math.round(Math.min(w, h) * f);
     const step = Math.round(s * (1 - TILE_OVERLAP));
     const xs = [];
@@ -59,8 +59,14 @@ export function tiles(w: number, h: number) {
   return out;
 }
 
-/** Face boxes in the source's pixel coordinates: whole image plus zoomed tiles, duplicates merged. */
-export function detectTiled(det: FaceDetector, img: Source): Box[] {
+/** BlazeFace's input size: tiles are drawn at this size, so a tile costs the same whatever the photo size. */
+const TILE_PX = 128;
+
+/** Face boxes in the source's pixel coordinates: whole image plus zoomed tiles, duplicates merged.
+ * With stopAtFirstHit, zooming stops at the first level (whole, 1/2, 1/4, 1/6) that finds a face:
+ * the main faces of a photo are about the same size, so smaller levels would mostly find bystanders
+ * (D36: this cut face finding from ~115 BlazeFace calls to 1-10 on photos with faces). */
+export function detectTiled(det: FaceDetector, img: Source, { stopAtFirstHit = false } = {}): Box[] {
   const boxes: Box[] = [];
   const collect = (src: Source, ox: number, oy: number, k: number, minScore = 0) => {
     for (const d of det.detect(src as unknown as HTMLCanvasElement).detections) {
@@ -70,12 +76,40 @@ export function detectTiled(det: FaceDetector, img: Source): Box[] {
     }
   };
   collect(img, 0, 0, 1);
-  const TILE_PX = 512; // tiles are drawn at most this big; BlazeFace works at 128 px anyway
-  for (const t of tiles(img.width, img.height)) {
-    const side = Math.min(t.s, TILE_PX);
-    const c = new OffscreenCanvas(side, side);
-    c.getContext("2d")!.drawImage(img, t.x, t.y, t.s, t.s, 0, 0, side, side);
-    collect(c, t.x, t.y, t.s / side, TILE_MIN_SCORE);
+  const c = new OffscreenCanvas(TILE_PX, TILE_PX); // reused: detect() reads it before the next draw
+  const ctx = c.getContext("2d")!;
+  for (const f of TILE_FRACTIONS) {
+    if (stopAtFirstHit && boxes.length) break;
+    for (const t of tiles(img.width, img.height, [f])) {
+      const side = Math.min(t.s, TILE_PX);
+      if (c.width !== side) c.width = c.height = side;
+      ctx.drawImage(img, t.x, t.y, t.s, t.s, 0, 0, side, side);
+      collect(c, t.x, t.y, t.s / side, TILE_MIN_SCORE);
+    }
+  }
+  return mergeBoxes(boxes);
+}
+
+/** Look for faces only around given boxes (each searched in a square 3x its size), e.g. where the faces
+ * were in the previous shot of a burst (D36). A few BlazeFace calls instead of up to ~115. */
+export function detectNear(det: FaceDetector, img: Source, near: Box[]): Box[] {
+  const boxes: Box[] = [];
+  const c = new OffscreenCanvas(TILE_PX, TILE_PX);
+  const ctx = c.getContext("2d")!;
+  for (const h of near) {
+    const s = Math.min(Math.max(h.w, h.h) * 3, Math.min(img.width, img.height));
+    const x = Math.min(Math.max(0, h.x + h.w / 2 - s / 2), img.width - s);
+    const y = Math.min(Math.max(0, h.y + h.h / 2 - s / 2), img.height - s);
+    const side = Math.min(s, TILE_PX);
+    if (c.width !== side) c.width = c.height = side;
+    ctx.clearRect(0, 0, side, side);
+    ctx.drawImage(img, x, y, s, s, 0, 0, side, side);
+    for (const d of det.detect(c as unknown as HTMLCanvasElement).detections) {
+      const b = d.boundingBox;
+      if (!b) continue;
+      const k = s / side;
+      boxes.push({ x: x + b.originX * k, y: y + b.originY * k, w: b.width * k, h: b.height * k, score: d.categories[0]?.score ?? 0 });
+    }
   }
   return mergeBoxes(boxes);
 }

@@ -3,9 +3,10 @@
 // for grouping. Nothing leaves the device.
 import type { InferenceSession } from "onnxruntime-web";
 import { colourLayout, type Features } from "@/lib/bursts";
-import { type Eyes, type FaceChecker, checkFaces } from "@/lib/eyes";
+import { DETECT_SIDE, type Eyes, type FaceChecker, checkFaces } from "@/lib/eyes";
 import { embedFace } from "@/lib/faceid";
-import { decode, isImage, toTensorData } from "@/lib/images";
+import type { Box } from "@/lib/facedetect";
+import { decode, isImage, shrink, toTensorData } from "@/lib/images";
 import { type ScorerMeta, SCORER, runScorer } from "@/lib/ort";
 
 export type Photo = Features & {
@@ -16,14 +17,20 @@ export type Photo = Features & {
   width: number;
   height: number;
   score: number;
+  /** scorer time (preprocessing + model), the number the app reports per photo */
   ms: number;
+  /** time per stage, ms: prep = resize to 224, model = scorer inference, find = face finding,
+   * mesh = face mesh + eye/smile/blur checks, faceId = face-ID embeddings */
+  stages: Stages;
   /** null when the eye check is off or failed for this photo */
   eyes: Eyes | null;
 };
 
+export type Stages = { prep: number; model: number; find: number; mesh: number; faceId: number };
+
 const THUMB = 480;
 
-async function thumbnail(bmp: ImageBitmap) {
+async function thumbnail(bmp: CanvasImageSource & { width: number; height: number }) {
   const k = Math.min(1, THUMB / Math.max(bmp.width, bmp.height));
   const c = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
   const ctx = c.getContext("2d")!;
@@ -55,42 +62,59 @@ export async function processPhotos(
   const resize = meta?.resize ?? SCORER.resize;
   const photos: Photo[] = [];
   const failed: string[] = [];
+  let hint: Box[] = []; // where the faces were in the previous photo, as fractions of its size (D36)
   for (const [i, file] of files.entries()) {
     if (signal?.cancelled) break;
     let photo: Photo | null = null;
     try {
       const bmp = await decode(file);
       const t0 = performance.now();
-      const { score, embed } = await runScorer(session, toTensorData(bmp, size, resize, meta?.mean, meta?.std), size);
+      // The scorer gets the full photo, exactly as validated at export (D12); shrinking to 1024 px first
+      // changed scores by up to 0.15 and saved no time (the shrink itself costs what the resize did).
+      const input = toTensorData(bmp, size, resize, meta?.mean, meta?.std);
+      const t1 = performance.now();
+      const { score, embed } = await runScorer(session, input, size);
       const ms = performance.now() - t0;
+      const stages: Stages = { prep: t1 - t0, model: performance.now() - t1, find: 0, mesh: 0, faceId: 0 };
+      const t3 = performance.now();
+      const work = shrink(bmp, DETECT_SIDE); // for the face finder, the thumbnail and the colour layout
+      const shrinkMs = performance.now() - t3;
       let eyes: Eyes | null = null;
       let people: Float32Array[] | null = null;
       if (eyeChecker) {
         try {
-          const r = checkFaces(eyeChecker, bmp, !!faceEmbedder);
+          const r = checkFaces(eyeChecker, bmp, work, !!faceEmbedder, hint);
+          hint = r.boxes;
           eyes = r.eyes;
+          stages.find = shrinkMs + r.ms.find;
+          stages.mesh = r.ms.mesh;
           if (faceEmbedder) {
+            const t2 = performance.now();
             people = [];
             for (const crop of r.crops) people.push(await embedFace(faceEmbedder, crop));
+            stages.faceId = performance.now() - t2;
           }
         } catch {
           eyes = null;
           people = null;
         }
       }
+      { const w = window as unknown as { __kp: Record<string, unknown> }; (w.__kp ??= {})[file.name] = { eyes, stages }; }
+      { const w = window as unknown as { __kp: Record<string, unknown> }; (w.__kp ??= {})[file.name] = { eyes, stages }; }
       photo = {
         eyes,
         id: i,
         file,
         name: file.webkitRelativePath || file.name,
-        thumb: await thumbnail(bmp),
+        thumb: await thumbnail(work),
         width: bmp.width,
         height: bmp.height,
         score,
         embed,
-        layout: colourLayout(bmp),
+        layout: colourLayout(work),
         people,
         ms,
+        stages,
       };
       bmp.close();
       photos.push(photo);
@@ -100,4 +124,27 @@ export async function processPhotos(
     onProgress(i + 1, files.length, photo);
   }
   return { photos, failed };
+}
+
+export function median(xs: number[]) {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+}
+
+/** Runs every model once on a blank input so their one-off set-up is not timed as part of a photo (D36). */
+export async function warmUp(
+  session: InferenceSession,
+  size: number,
+  eyeChecker?: FaceChecker | null,
+  faceEmbedder?: InferenceSession | null,
+) {
+  await runScorer(session, new Float32Array(3 * size * size), size);
+  if (eyeChecker) {
+    const c = new OffscreenCanvas(256, 256);
+    c.getContext("2d")!.fillRect(0, 0, 256, 256);
+    eyeChecker.det.detect(c as unknown as HTMLCanvasElement);
+    eyeChecker.lm.detect(c as unknown as HTMLCanvasElement);
+  }
+  if (faceEmbedder) await embedFace(faceEmbedder, new Float32Array(3 * 112 * 112));
 }
