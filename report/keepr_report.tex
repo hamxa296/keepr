@@ -258,7 +258,7 @@ Step & Model & Params & Val all & Val \hi & Test all & Test \hi & ECE\\
 \end{table*}
 
 \subsection{Step 1: a fair baseline (29 Nov--5 Dec)}
-The first baseline run trained for 10 epochs and peaked at epoch 1: after that, train loss fell from 0.49 to 0.07 while validation loss rose from 0.62 to 1.08, classic overfitting of a pretrained CNN on 11k pairs \src{D9}. We cut training to 4 epochs and reran all three seeds with one config (Qurat reran seed 0, D27). The baseline reaches 0.714$\pm$0.019 test \hi{} and 0.656$\pm$0.004 val all-pairs. It is over-confident: raw ECE 0.108, and the fitted temperature is above 1 on every seed (1.1--2.6). On the shifted sets of Sec.~\ref{sec:shift} it scores \pending{baseline real-blur top-1} on real blur and \pending{baseline damaged-copy mean} on damaged copies. It is also reproducible: an identical seed-1 rerun matched to within 0.001 on every metric \src{D14}.
+The first baseline run trained for 10 epochs and peaked at epoch 1: after that, train loss fell from 0.49 to 0.07 while validation loss rose from 0.62 to 1.08, classic overfitting of a pretrained CNN on 11k pairs \src{D9}. We cut training to 4 epochs and reran all three seeds with one config (Qurat reran seed 0, D27). The baseline reaches 0.714$\pm$0.019 test \hi{} and 0.656$\pm$0.004 val all-pairs. It is over-confident: raw ECE 0.108, and the fitted temperature is above 1 on every seed (1.1--2.6). On the shifted sets of Sec.~\ref{sec:shift} it picks the sharp shot in 97.8\% of real-blur scenes and prefers the clean photo over its damaged copy in 85\% of cases (3 seeds; Table~\ref{tab:shift}). It is also reproducible: an identical seed-1 rerun matched to within 0.001 on every metric \src{D14}.
 
 \subsection{Step 2: borrow a VLM's judgement (3--4 Dec)}
 Our plan was to distil a vision-language model. Qwen2.5-VL-7B~\cite{bai2025qwen25vl} is shown each train pair in both orders, and we read the next-token logits of ``A'' and ``B'' instead of generating text, giving $p^{AB}$ and $p^{BA}$, both as the probability that photo $A$ is better. The teacher turned out to be strongly \emph{position-biased}: it chose the photo shown second 96\% of the time, and only 7.3\% of pairs received the same verdict in both orders \src{D14, D15}. The bias is a near-constant shift in log-odds (mean $-1.32$, sd 0.41), so averaging the orders cancels it: $p^T=\sigma\big((\operatorname{logit}p^{AB}+\operatorname{logit}p^{BA})/2T\big)$, $T=1.39$ fitted on val. The debiased teacher was 0.75 accurate on high-agreement pairs, but its answers were close to 50/50. Labelling 10,940 pairs cost 5.4 GPU-hours; adding $0.5\,\mathrm{BCE}(p_{AB},p^T)$ to the student loss gave 0.660 val and 0.714 test over 3 seeds: \textbf{no accuracy gain}. It did halve raw ECE (0.117$\to$0.057), so the teacher term acted as a confidence regulariser.
@@ -329,7 +329,7 @@ We distilled the CLIP-L + SigLIP2 pair into EfficientNet-B0 with Eq.~\ref{eq:kd}
 \textbf{Alternatives we measured.} Small CLIP-pretrained students: TinyCLIP-8M~\cite{wu2023tinyclip} is weak (0.671 val \hi); MobileCLIP2-S0~\cite{vasu2024mobileclip} (11.4M, over budget) with the same two-teacher KD reaches 0.791 val \hi, which shows the distillation transfers across architectures, but it missed our pre-set bar for doubling the parameters (+2 points). Averaging the 3 KD seeds gives +1 point at 3$\times$ the cost. We locked the EffB0 student, seed 0, chosen by validation all-pairs accuracy before looking at test (5 Dec).
 
 \subsection{Step 6: meeting real bursts, and a fix (8--10 Dec)}
-We then scored real bursts from a wedding (private photos, scored on the owner's laptop; only aggregates leave it). The locked model was at chance: top-1 0.27 against a 0.31 chance rate on 34 wedding bursts \src{D31}. Rather than retrain blindly, we diagnosed. \emph{Every} scorer was at chance on these bursts, including the 0.83 teacher, a brightness-only rule and random choice; and when we labelled all 533 within-burst pairs of 362 bursts, 87\% were ties. These bursts were near-ties between good shots: top-1 measured taste, not the model. So we built a test that \emph{can} fail: each of 120 held-out real photos against a damaged copy of itself, where the right answer is known. This exposed two real blind spots: the locked model preferred the clean photo over an over-exposed copy only 53\% of the time and over a noisy copy 52\%.
+We then scored real bursts from a wedding (private photos, scored on the owner's laptop; only aggregates leave it). The locked model was at chance: top-1 0.27 against a 0.31 chance rate on 34 wedding bursts \src{D31}. Rather than retrain blindly, we diagnosed. \emph{Every} scorer was at chance on these bursts, including the 0.83 teacher, a brightness-only rule and random choice; and when we labelled all 533 within-burst pairs of 362 bursts, 87\% were ties. These bursts were near-ties between good shots: top-1 measured taste, not the model. So we built a test that \emph{can} fail: each of 120 held-out real photos against a damaged copy of itself, where the right answer is known. This exposed two real blind spots: the locked model preferred the clean photo over an over-exposed copy only 53\% of the time and over a noisy copy 52\%. Scoring the plain baseline on the same photos afterwards gave a surprise: it is \emph{more} robust on exactly these two (0.74 and 0.82; mean 0.85 vs 0.81). Distillation made the student match its teachers on in-distribution preference but cost robustness to photometric damage; we have not isolated why (one hypothesis is that the teachers' features are themselves fairly invariant to exposure and noise, so the student learned to discount them).
 
 Fine-tuning on the wedding photos themselves fixed the damage test but made the model forget Phototriage (val \hi{} 0.779$\to$0.754), because the wedding labels were mostly ties; we did not ship it. Instead we ran the damaged-copy fine-tune of Sec.~\ref{sec:robustft} on Phototriage only. A first attempt used the rule ``beat the starting model on val all-pairs'', which can never fire because the starting checkpoint is already the validation optimum, so it saved nothing; we replaced it with the within-1-point rule before looking at any shifted result. The held-out variant passed the rule at step 250 and matched or improved every Phototriage number (val \hi{} 0.779$\to$0.784, test \hi{} 0.745$\to$0.769, test all 0.644$\to$0.677), while the damaged-copy mean rose from 0.81 to 0.95, including damage types it never trained on. The variant trained on all seven damage types is slightly more robust but costs 1.4--2.2 points of val all-pairs and fails the rule. This is the \textbf{final model}. It is a single seed; the 3-seed numbers above belong to the distilled student it starts from. Against our hypothesis H1 (student $\ge$95\% of the CLIP-B/16 head), the 3-seed student reaches 0.760/0.806 = 0.94, a near miss, and the final seed 0.95.
 
@@ -415,27 +415,28 @@ Colour gradients & 100 & 60\% & 0.587\\
 \subsection{Shifted test sets}
 \label{sec:shift}
 Each set was scored once and never used for training, tuning or model selection.
-\textbf{Real blur}~\cite{kwentarblur}: 350 scenes, each shot sharp, defocused and motion-blurred with a real phone (264) or camera (86), used as 3-photo bursts whose keeper is the sharp shot (chance 0.33). The final model picks the sharp shot in 99.7\% of scenes (sharp vs.\ defocus 0.997, sharp vs.\ motion 1.000) and says ``Not sure'' on 0.6\%. This set is solved by both the final and the pre-robustness model, so it confirms real-optics behaviour but cannot separate them.
-\textbf{Damaged copies of real photos}: 120 held-out real event photos (private; aggregate scores only), each compared with a damaged copy of itself, so the right answer is known. Mean over seven damage types: 0.81 before the robustness fine-tune, \textbf{0.95} after. On damage types the fine-tune never trained on, over-exposure goes 0.53$\to$1.00 and noise 0.52$\to$0.97; extreme JPEG (q10) goes 0.79$\to$0.68, the one regression \src{D31}. Since every pair has a single correct side, macro recall equals accuracy here (Table~\ref{tab:shift}).
+\textbf{Real blur}~\cite{kwentarblur}: 350 scenes, each shot sharp, defocused and motion-blurred with a real phone (264) or camera (86), used as 3-photo bursts whose keeper is the sharp shot (chance 0.33). The final model picks the sharp shot in 99.7\% of scenes (sharp vs.\ defocus 0.997, sharp vs.\ motion 1.000) and says ``Not sure'' on 0.6\%. The baseline reaches 0.978 (3 seeds) and abstains more (6.9\%). This set is nearly solved by every model, so it confirms real-optics behaviour but separates them only slightly.
+\textbf{Damaged copies of real photos}: 120 held-out real event photos (private; aggregate scores only), each compared with a damaged copy of itself, so the right answer is known. Mean over seven damage types: 0.85 for the baseline, 0.81 for the distilled model before the robustness fine-tune, \textbf{0.95} after. On damage types the fine-tune never trained on, over-exposure goes 0.53$\to$1.00 and noise 0.52$\to$0.97; extreme JPEG (q10) goes 0.79$\to$0.68, the one regression \src{D31}. Since every pair has a single correct side, macro recall equals accuracy here (Table~\ref{tab:shift}).
 
 \begin{table}[t]
 \centering
-\caption{Shifted test sets, each scored once. Top-1 / pairwise accuracy. \src{results/bursts\_check/blur\_*.json, barat\_synth\_*.json; D31}}
+\caption{Shifted test sets, each scored once. Top-1 / pairwise accuracy. Baseline = mean of 3 seeds. \src{results/bursts\_check/blur\_*.json, barat\_synth\_*.json; D31}}
 \label{tab:shift}
 \footnotesize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}lccc@{}}
 \toprule
  & Baseline & KD (before FT) & Final\\
 \midrule
-Real blur, top-1 (350 scenes) & \pending{b1} & 0.997 & 0.997\\
-\quad sharp vs defocus / motion & \pending{b2} & 0.997 / 1.000 & 0.997 / 1.000\\
-\quad ``Not sure'' rate & \pending{b3} & 0.9\% & 0.6\%\\
-Damaged copies, mean of 7 & \pending{b4} & 0.81 & \textbf{0.95}\\
-\quad over-exposed$^\dagger$ & \pending{b5} & 0.53 & 1.00\\
-\quad noise$^\ddagger$ & \pending{b6} & 0.52 & 0.97\\
-\quad JPEG q10$^\ddagger$ & \pending{b7} & 0.79 & 0.68\\
-\quad motion / defocus / dark & \pending{b8} & 1.00 & 1.00\\
+Real blur, top-1 (350 scenes) & 0.978$\pm$0.002 & 0.997 & 0.997\\
+\quad sharp vs defocus / motion & 0.989 / 0.987 & 0.997 / 1.000 & 0.997 / 1.000\\
+\quad ``Not sure'' rate & 6.9\% & 0.9\% & 0.6\%\\
+Damaged copies, mean of 7 & 0.85$\pm$0.02 & 0.81 & \textbf{0.95}\\
+\quad over-exposed$^\dagger$ & 0.74 & 0.53 & 1.00\\
+\quad noise$^\ddagger$ & 0.82 & 0.52 & 0.97\\
+\quad JPEG q10$^\ddagger$ & 0.75 & 0.79 & 0.68\\
+\quad motion / defocus / dark & 1.00 & 1.00 & 1.00\\
+\quad tilted crop$^\dagger$ & 0.63 & 0.86 & 1.00\\
 \bottomrule
 \multicolumn{4}{@{}l}{\scriptsize $^\dagger$type in training; $^\ddagger$type held out of the final model's training}
 \end{tabular}

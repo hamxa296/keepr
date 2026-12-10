@@ -1,0 +1,12 @@
+{
+ "ckpt": "best.pt",
+ "motion_blur": 1.0,
+ "defocus": 1.0,
+ "dark": 0.992,
+ "overexposed": 0.733,
+ "jpeg_q10": 0.767,
+ "noise": 0.733,
+ "tilted_crop": 0.625,
+ "mean": 0.836,
+ "photos": 120
+}

@@ -1,0 +1,34 @@
+{
+ "ckpt": "best.pt",
+ "temperature": 2.2668,
+ "all": {
+  "scenes": 350,
+  "top1": 0.977,
+  "top1_chance": 0.333,
+  "sharp_vs_defocus": 0.991,
+  "sharp_vs_motion": 0.986,
+  "pairwise": 0.989,
+  "answered": 0.954,
+  "top1_when_answered": 0.997
+ },
+ "phone": {
+  "scenes": 264,
+  "top1": 0.981,
+  "top1_chance": 0.333,
+  "sharp_vs_defocus": 0.992,
+  "sharp_vs_motion": 0.989,
+  "pairwise": 0.991,
+  "answered": 0.955,
+  "top1_when_answered": 0.996
+ },
+ "camera": {
+  "scenes": 86,
+  "top1": 0.965,
+  "top1_chance": 0.333,
+  "sharp_vs_defocus": 0.988,
+  "sharp_vs_motion": 0.977,
+  "pairwise": 0.983,
+  "answered": 0.953,
+  "top1_when_answered": 1.0
+ }
+}

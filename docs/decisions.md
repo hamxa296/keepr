@@ -18,7 +18,9 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 **AI-use disclosure.** The brief allows AI for boilerplate only, with disclosure. The draft disclosure (report Appendix B) says plainly that Claude wrote most of the code and drafted the documents, and lists what the team did; the team must agree the wording before submission. Alternative (understating the AI use) rejected: misrepresentation risks the whole CCP.
 
-**Open.** Baseline numbers on the two shifted sets (being run on hamza's laptop CPU; red placeholders in the report); contribution lines to be confirmed by each member; ECE is reported as 0.046 (stress re-run, no TTA, T = 1.42) and 0.067 (training-run evaluator, flip TTA, T = 1.38) with both sources named.
+**Baseline on the shifted sets (laptop CPU, 11 Dec; `results/bursts_check/blur_baseline_*.json`, `barat_synth_baseline_*.json`, same 120 photos as D31, checked by reproducing the locked model's 0.813).** Real blur: top-1 0.978 ± 0.002 over 3 seeds (sharp vs defocus 0.989, vs motion 0.987, "Not sure" 6.9 %). Damaged copies: mean 0.849 ± 0.015; over-exposed 0.74, noise 0.82, JPEG q10 0.75, tilt 0.63, motion/defocus/dark 1.00. **Surprise (report it):** the plain baseline is *more* robust than the distilled locked model on over-exposure (0.74 vs 0.53) and noise (0.82 vs 0.52), and less on tilt (0.63 vs 0.86); mean 0.85 vs 0.81. Distillation traded photometric robustness for in-distribution accuracy; the damaged-copy fine-tune recovers it (final 0.95). Cause not isolated. Note: s0e4's T = 1.07 (fitted on val, D27) vs 2.3–2.6 for s1/s2 changes only its "Not sure" rate, not its picks.
+
+**Open.** Contribution lines to be confirmed by each member; ECE is reported as 0.046 (stress re-run, no TTA, T = 1.42) and 0.067 (training-run evaluator, flip TTA, T = 1.38) with both sources named.
 
 ---
 

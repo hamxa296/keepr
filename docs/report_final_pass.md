@@ -9,7 +9,7 @@ Status key: ✅ checked by Claude (11 Dec, 04:00 PKT) · ⏳ needs a person · �
 | # | Deliverable | Where in the report | Status |
 |---|---|---|---|
 | 1 | Requirements spec, ranked conflicting targets | Sec. IV, Table I (+ `docs/requirements.md`) | ✅ |
-| 2 | Data analysis + baseline, in-distribution vs shifted | Sec. V, Table II; Sec. VII-A (Step 1); Table on shifted sets | ⏳ baseline shifted numbers are being run on the laptop (red `[b1]`–`[b8]` cells) |
+| 2 | Data analysis + baseline, in-distribution vs shifted | Sec. V, Table II; Sec. VII-A (Step 1); Table on shifted sets | ✅ baseline (3 seeds) on both shifted sets filled 11 Dec |
 | 3 | Ablations (≥ 4, one factor, 3 seeds) + efficiency study | Table "ablations" (4 factors × 3 seeds); Sec. VIII (3 strategies), Pareto figure, INT8 table | ✅ (test column for B2/288/shared is 1 seed: Qurat's seeds 0 and 2 have no prediction files) |
 | 4 | Robustness, calibration, OOD, failure cases | Sec. IX (stress fig., reliability fig., OOD table, shifted table), Sec. X (shortcut table, Grad-CAM fig., 5 failures) | ✅ |
 | 5 | Working prototype | Sec. XI + app figure; repo `app/` | ✅ |
@@ -32,7 +32,7 @@ Rules: pretrained models cited with source and licence (Appendix A, Sec. XI) ✅
 | No private photos (wedding, gallery) anywhere | ✅ only aggregate numbers; Grad-CAM uses public Phototriage images; app figure uses public-domain sample photos |
 | Teammate's gallery result (9/30) kept out | ✅ (decision log only, as decided 10 Dec) |
 | No "we beat published Phototriage" claim | ✅ stated as context only (different protocol) |
-| Red `[...]` placeholders left | ❌ 13: `b1`–`b8` + 2 in Step 1 (baseline shifted numbers, coming from the laptop run), disclosure wording, contribution confirmation, Rabia's other contributions |
+| Red `[...]` placeholders left | ❌ 3: disclosure wording, contribution confirmation, Rabia's other contributions |
 
 ## 3. Number trace
 
@@ -55,7 +55,7 @@ Every number in the report carries a grey `[source]` tag pointing to a `results/
 
 ## 4. For a person to do before submitting
 
-1. ⏳ Fill the baseline shifted numbers (Claude will do this as soon as the laptop run reports back).
+1. ✅ Baseline shifted numbers filled (11 Dec).
 2. ⏳ All three members read the AI-use disclosure (Appendix B) and the contribution statement (Appendix C) and agree; then delete the red notes.
 3. ⏳ Team review for checkpoint feedback (Fri 11 Dec): mark anything unclear; Claude applies fixes.
 4. ⏳ Optional: switch to A4 (`\documentclass[conference,a4paper]{IEEEtran}`) if the department prints on A4; re-check the page count.
