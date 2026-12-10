@@ -8,9 +8,9 @@ Version 1.0 · 11 Dec 2026 · due **Sun 13 Dec 2026**. Claude prepared this; sub
 |---|---|---|---|
 | 1 | Technical report, PDF, IEEE, ≤ 12 pages (D7) | `report/keepr_report.pdf` (11 pages) | ⏳ after placeholders are filled (see `docs/report_final_pass.md` §4) |
 | 2 | Requirements spec (D1) | report Sec. IV + `docs/requirements.md` | ✅ |
-| 3 | Data analysis + baseline notebook (D2) | `notebooks/initial_dataset_exploration.ipynb`, `docs/dataset_exploration_report.md`, `results/baseline_effb0/` | ✅ |
+| 3 | Data analysis + baseline notebook (D2) | `docs/dataset_exploration_report.md` (from the Kaggle exploration notebook), `notebooks/kaggle_launcher.ipynb`, `results/baseline_effb0/` | ✅ |
 | 4 | Ablation + efficiency notebooks/results (D3) | `results/ablations/summary.csv` (`scripts/ablation_summary.py`), `results/pareto/`, D12 | ✅ |
-| 5 | Robustness / calibration / OOD / failures (D4) | `results/stress/`, `results/explain/`, `scripts/stress_test.py`, `scripts/explain.py`, `notebooks/keepr_stress_run.ipynb`, `notebooks/keepr_explain_run.ipynb` | ✅ |
+| 5 | Robustness / calibration / OOD / failures (D4) | `results/stress/`, `results/explain/`, `scripts/stress_test.py`, `scripts/explain.py`, `notebooks/runs/stress/run.ipynb`, `notebooks/runs/explain/run.ipynb` | ✅ |
 | 6 | Working prototype + demo (D5) | `app/` (run steps in `app/README.md`), screenshots `docs/figures/app/` | ⏳ record a 2–3 min demo video (see §3) |
 | 7 | Model card + trade-offs (D6) | `docs/model_card.md` + report Appendix A, Sec. XII | ✅ |
 | 8 | Contribution statement (D8) | report Appendix C | ⏳ members confirm |

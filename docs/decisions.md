@@ -4,6 +4,24 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D43 · Report, model card and viva pack: the report tells the project as a story; ablation table from logs; paired significance; honest AI disclosure (11 Dec 2026)
+
+**What.** Tracker tasks 10–14. `report/keepr_report.tex` (IEEEtran conference, 11 pages, PDF committed), `docs/model_card.md`, `docs/viva_pack.md` (walkthrough, numbers, 44 mock questions), `docs/report_final_pass.md`, `docs/submission_checklist.md`. New result files: `results/ablations/summary.csv` (`scripts/ablation_summary.py`), `results/significance.json` (`scripts/significance.py`); report figures `report/figures/journey.png`, `reliability_final.png` (`scripts/plot_journey.py`, `scripts/plot_reliability_report.py`).
+
+**Structure (hamza, 11 Dec: the professor wants a detailed, journal-style report where the project's journey unfolds).** Sections: requirements → data and protocol → the final model (method) → *the journey*, six steps in the order we ran them (baseline; Qwen logit KD; recipe ablations + CLIP-head teacher; the pre-training insight + teacher probe; two-teacher feature KD; real bursts → known-answer test → damaged-copy fine-tune) → efficiency → robustness → explainability → prototype → discussion. Alternative: the usual "method / results" split, which scatters the failed attempts; rejected because the failures are what justify each choice.
+
+**Ablation table (task 4) from what is in the repo.** Qurat's 9 Dec seeds 0 and 2 (B2, 288 px, shared aug) have only `log.csv`, so the 3-seed column is best-epoch val all-pairs (the `best.pt` selection metric); test hi uses the seeds with predictions (seed 1). Results (val all, mean ± sd): baseline 0.656 ± 0.004, B2 0.646 ± 0.008, 288 px 0.658 ± 0.004, shared aug 0.661 ± 0.011, soft labels 0.665 ± 0.003, two-teacher KD 0.694 ± 0.006. All four recipe factors are inside ~2 sd of the baseline.
+
+**Paired significance (new).** Seed 0 baseline vs seed 0 two-teacher KD on the same pairs: val hi 0.707 → 0.779, 90 vs 44 discordant, exact McNemar p = 9e-5, bootstrap 95 % CI +3.6 to +10.8 pts; test hi (289 strict) 0.699 → 0.747, 41 vs 27, p = 0.11, CI −0.7 to +10.4. **Finding:** a single-seed test comparison on 290 pairs cannot show gains under ~6 pts; it is why we select on val and report 3-seed means. Only one baseline seed has test predictions in the repo, so this is seed 0 only.
+
+**Private data.** No private photo appears anywhere. The wedding-burst diagnosis (aggregate numbers: chance top-1 for every scorer, 87 % ties) is in the report because it motivates step 6; the teammate's gallery result stays in this log only, as decided on 10 Dec.
+
+**AI-use disclosure.** The brief allows AI for boilerplate only, with disclosure. The draft disclosure (report Appendix B) says plainly that Claude wrote most of the code and drafted the documents, and lists what the team did; the team must agree the wording before submission. Alternative (understating the AI use) rejected: misrepresentation risks the whole CCP.
+
+**Open.** Baseline numbers on the two shifted sets (being run on hamza's laptop CPU; red placeholders in the report); contribution lines to be confirmed by each member; ECE is reported as 0.046 (stress re-run, no TTA, T = 1.42) and 0.067 (training-run evaluator, flip TTA, T = 1.38) with both sources named.
+
+---
+
 ## D42 · Photographer controls and presets: keep top N, close-call strictness, protect eyes-open shots, rescue (10 Dec 2026)
 
 **Decision.** The review page gets a controls panel (`app/lib/review.ts` `keepsFor`, `PRESETS`). The ranking inside a group never changes; only which photos are kept by default:
