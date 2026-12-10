@@ -1,0 +1,17 @@
+{
+ "id": "hamxa296/keepr-face-state",
+ "title": "keepr-face-state",
+ "code_file": "run.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_internet": true,
+ "dataset_sources": [
+  "hamxa296/phototriage-keepr",
+  "ketkibkulkarni/cew-eyes-dataset",
+  "jessicali9530/celeba-dataset"
+ ],
+ "competition_sources": [],
+ "kernel_sources": []
+}
