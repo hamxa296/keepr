@@ -1,0 +1,34 @@
+{
+ "ckpt": "20261210_effb0_robust_s0_best.pt",
+ "temperature": 1.383,
+ "all": {
+  "scenes": 350,
+  "top1": 0.997,
+  "top1_chance": 0.333,
+  "sharp_vs_defocus": 0.997,
+  "sharp_vs_motion": 1.0,
+  "pairwise": 0.999,
+  "answered": 0.994,
+  "top1_when_answered": 1.0
+ },
+ "phone": {
+  "scenes": 264,
+  "top1": 0.996,
+  "top1_chance": 0.333,
+  "sharp_vs_defocus": 0.996,
+  "sharp_vs_motion": 1.0,
+  "pairwise": 0.998,
+  "answered": 0.996,
+  "top1_when_answered": 1.0
+ },
+ "camera": {
+  "scenes": 86,
+  "top1": 1.0,
+  "top1_chance": 0.333,
+  "sharp_vs_defocus": 1.0,
+  "sharp_vs_motion": 1.0,
+  "pairwise": 1.0,
+  "answered": 0.988,
+  "top1_when_answered": 1.0
+ }
+}
