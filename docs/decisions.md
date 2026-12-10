@@ -4,6 +4,39 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D42 · Photographer controls and presets: keep top N, close-call strictness, protect eyes-open shots, rescue (10 Dec 2026)
+
+**Decision.** The review page gets a controls panel (`app/lib/review.ts` `keepsFor`, `PRESETS`). The ranking inside a group never changes; only which photos are kept by default:
+- **Always keep top N** (1–5) of every group.
+- **Close calls** slider: a runner-up whose faces are as good as the pick's is also kept when its calibrated chance of beating the pick, 1 − σ((s_best − s)/T), is above the slider value (0.10 relaxed … 0.50 strict = never). The default 0.40 is exactly the old "Not sure" rule (P(best) < 0.6), so the default keep set is unchanged (unit test).
+- **Never drop a shot where everyone's eyes are open**: keeps every photo whose faces were checked and none is closed, hidden or covered.
+- **Rejected tray** with a **Rescue** button per photo. The user's own taps (keep, skip, rescue) are stored as overrides on top of the defaults, so they survive any change of control, level or preset (before, any tap froze the keep set and the slider stopped updating it).
+- **Presets**: Casual (= the old behaviour), Wedding (bursts at 0.50, close calls 0.30, protect eyes-open), Sports (looser bursts 0.40, keep top 2, strict close calls 0.45), Conference (Person level, from D41).
+
+**Alternatives.** Retrain or re-weight the ranker per use case (no labelled data per genre, no time); a free-text command box mapped by an LLM (sheet idea 4, stretch; it would only set these same controls); expose raw thresholds (meaningless to a photographer).
+
+**Why.** The worry from the shifted-set results (D31) is "it drops good shots". These controls let the user trade recall for culling without touching the model, and the strictness is stated in the model's own calibrated probability, so it means the same thing in every burst.
+
+**What it gives us.** Sheet ideas 1 and 2 done. Tests: `tests/events.test.mjs` (defaults = old keep set, each control, overrides survive presets); e2e checks keep-top-2, Casual reset, strict close calls, rescue surviving Sports → Wedding. Preset values are hand-set, not tuned on data (say so in the report).
+
+## D41 · Event grouping: EXIF time with a trust check, then Event > Scene > Person > Burst (10 Dec 2026)
+
+**Decision.** Built design D24 (`docs/planning/event_grouping_design.md`) as `app/lib/events.ts`; the old one-level slider became a **Group by: Event · Scene · Person · Burst** picker (burst similarity slider kept at the Burst level).
+- **Time**: EXIF `DateTimeOriginal` (+ sub-seconds), then `CreateDate`; never the file's modified date. Read with `exifr` (lite build, header only, first 512 KB). Camera = Make + Model; GPS when present.
+- **Trust check** (per camera, then folder): ≥ 70% of photos have a time; a camera whose times are mostly implausible (before 2000 or in the future) or > 50% on one identical stamp is dropped; time-neighbours must look more alike than random pairs (median blended cosine, margin 0.05, only with ≥ 8 timed photos). If it fails, all levels run on content only and the page says why; Event level is disabled.
+- **Event**: cut the time-sorted list where a gap > max(15 min, exp(mean + 2 sd of log-gaps in a ±10-gap window)), or GPS jumps > 1 km.
+- **Scene**: average linkage where only time-neighbour clusters may merge and a gap costs up to 0.3 similarity (saturating at 10 min); threshold 0.30. Implemented on cluster centroids (mean of unit vectors · mean = average pairwise cosine, so it is exact average linkage at O(d) per pair). Untrusted time: plain average linkage on content, in blocks of 300 for big folders.
+- **Person**: identities = greedy clustering of face-ID vectors (D34, cosine ≥ 0.3) inside a scene; someone in ≥ 60% of the scene's photos with faces is *constant*; a photo's subject is its largest *varying* face (≥ 60% of the largest face, so small background guests don't count); a new group starts when the subject changes (by time order; grouped by subject when time is untrusted). Photos with no usable face stay with their neighbours.
+- **Burst**: the old D18/D19/D34 clustering at the slider threshold, inside each person group, and never across > 30 s of trusted time.
+
+**Changes from the design.** Burst time limit 30 s, not 10 s (posed re-takes a few seconds apart were being split in the design's rule of thumb; 30 s still separates a talk's slides). "Collapsed" = one identical stamp on > 50% of a camera's photos, not "≤ 20 per second": a 20 fps sports burst legitimately puts 20 photos in one second. Pixel-agreement margin 0.05, not 0.1, to avoid false alarms on folders where everything looks alike (one stage all day).
+
+**Alternatives.** See D24 (trust always / ignore time / learned clock classifier; flat clustering / HDBSCAN; re-ID or CLIP crops for people). A separate face-embedding model was not needed: D34's MobileFaceNet already runs per face.
+
+**Evidence.** Unit tests on synthetic folders (`app/tests/events.test.mjs`, 18 tests): conference morning + lunch elsewhere → events and 4 scenes recovered exactly (ARI 1.0); trust check fires on one-stamp, 2/3 stripped, reset-clock and shuffled folders and passes the clean one; a phone with a reset clock is dropped while the main camera stays trusted; prize-giving with a constant dean splits into one group per recipient, with or without time; couple + small background guests does not split; 2,000 photos with 1,280-d embeds: 167 ms structure + 86 ms bursts on the cloud CPU (once per folder, not per photo; per-photo cost is the EXIF read, ~1 ms). E2E: the 21 sample photos with injected shot times (3 scenes in 2 minutes, rocket 3 h later) give 2 events and 4 clean scenes; the same photos with one stamp on every file trigger the time warning and disable Event.
+
+**Not done / limits.** No hand-labelled real event folders yet (design §4), so there is no real-data ARI for Event/Scene/Person; numbers above are synthetic. Cross-camera clock offsets are not estimated. Person split depends on faces being found (BlazeFace limits, D10).
+
 ## D40 · Explainability: no brightness shortcut, a partial sharpness cue, 5 failure types from Grad-CAM (10 Dec 2026)
 
 **What.** `scripts/explain.py` on the final model (robust_heldout), Phototriage test pairs, Kaggle CPU kernel keepr-explain v3 (commit c43ceda). Outputs in `results/explain/` (shortcut.json, failures.csv, test_cues.csv, cam_failures/, cam_correct/). Grad-CAM = gradient of the per-photo score w.r.t. the last conv map (EffB0 bn2).

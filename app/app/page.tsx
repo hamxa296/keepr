@@ -4,12 +4,16 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { InferenceSession } from "onnxruntime-web";
-import { THRESHOLD, groupBursts, similarity } from "@/lib/bursts";
+import { THRESHOLD } from "@/lib/bursts";
+import { LEVELS, type Level, buildBursts, buildStructure, groupsAt } from "@/lib/events";
 import { type FaceChecker, createEyeChecker } from "@/lib/eyes";
 import { createFaceEmbedder } from "@/lib/faceid";
 import { type Photo, median, processPhotos, sortPhotos, warmUp } from "@/lib/library";
 import { type ScorerMeta, createSession, enableOrtProxy, loadScorerMeta, shippedModelUrl } from "@/lib/ort";
-import { type Burst, type FaceRank, defaultKeeps, faceOrder, reviewBurst } from "@/lib/review";
+import {
+  CLOSE_CALL, type Controls, DEFAULT_CONTROLS, PRESETS, type PresetName, type Burst, type FaceRank, applyOverrides, faceOrder,
+  keepsFor, reviewBurst,
+} from "@/lib/review";
 
 type Stage = "loading" | "ready" | "scoring" | "review" | "error";
 
@@ -49,8 +53,12 @@ export default function Home() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [failed, setFailed] = useState<string[]>([]);
   const [threshold, setThreshold] = useState(THRESHOLD.initial);
-  const [keep, setKeep] = useState<Set<number>>(new Set());
-  const [touched, setTouched] = useState(false);
+  // Grouping level (D41) and photographer controls (D42). overrides = the user's own keep / skip / rescue
+  // taps, applied on top of whatever the controls pick, so they survive a change of level or preset.
+  const [level, setLevel] = useState<Level>(PRESETS.casual.level);
+  const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
+  const [preset, setPreset] = useState<PresetName | null>("casual");
+  const [overrides, setOverrides] = useState<Map<number, boolean>>(new Map());
   const [dragging, setDragging] = useState(false);
   const [hasEmbed, setHasEmbed] = useState(true);
   const [zipping, setZipping] = useState(false);
@@ -93,7 +101,7 @@ export default function Home() {
       photos.forEach((p) => URL.revokeObjectURL(p.thumb));
       cancel.current = { cancelled: false };
       setPhotos([]);
-      setTouched(false);
+      setOverrides(new Map());
       setStage("scoring");
       setProgress({ done: 0, total: files.length, ms: 0, faceMs: 0 });
       const ms: number[] = [], faceMs: number[] = [];
@@ -127,21 +135,34 @@ export default function Home() {
     start(files);
   }
 
-  const S = useMemo(() => similarity(photos), [photos]);
+  const structure = useMemo(() => buildStructure(photos), [photos]);
+  const burstGroups = useMemo(() => buildBursts(photos, structure, threshold), [photos, structure, threshold]);
   const T = meta?.temperature ?? 1;
   const bursts: Burst<Photo>[] = useMemo(
-    () => groupBursts(S, threshold).map((g) => reviewBurst(g.map((i) => photos[i]), T)),
-    [S, threshold, photos, T],
+    () => groupsAt(level, structure, burstGroups).map((g) => reviewBurst(g.map((i) => photos[i]), T)),
+    [level, structure, burstGroups, photos, T],
   );
-  // Until the user changes a choice, the keep set follows the grouping (and the slider).
-  const keepSet = touched ? keep : defaultKeeps(bursts);
+  const keepSet = useMemo(() => applyOverrides(keepsFor(bursts, controls, T), overrides), [bursts, controls, T, overrides]);
+  const rejected = useMemo(() => bursts.flatMap((b) => b.ranked).filter((p) => !keepSet.has(p.id)), [bursts, keepSet]);
+  const rescued = [...overrides.entries()].filter(([, k]) => k).length;
 
-  function toggle(id: number) {
-    const next = new Set(keepSet);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setKeep(next);
-    setTouched(true);
+  function setKept(id: number, k: boolean) {
+    const next = new Map(overrides);
+    next.set(id, k);
+    setOverrides(next);
+  }
+  const toggle = (id: number) => setKept(id, !keepSet.has(id));
+
+  function applyPreset(name: PresetName) {
+    const p = PRESETS[name];
+    setPreset(name);
+    setLevel(p.level === "event" && !structure.trust.trusted ? "scene" : p.level);
+    setThreshold(p.threshold);
+    setControls({ ...p.controls });
+  }
+  function changeControls(c: Partial<Controls>) {
+    setControls({ ...controls, ...c });
+    setPreset(null);
   }
 
   async function downloadZip() {
@@ -329,25 +350,11 @@ export default function Home() {
         <section className="mt-8">
           <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line bg-background/90 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
             <p className="text-sm" data-testid="summary">
-              <strong>{bursts.length}</strong> {bursts.length === 1 ? "burst" : "bursts"} from{" "}
+              <strong>{bursts.length}</strong> {groupNoun(level, bursts.length)} from{" "}
               <strong>{photos.length}</strong> photos · keeping <strong>{keepSet.size}</strong>
               {nSure > 0 && <span className="text-muted"> · {nSure} need your call</span>}
             </p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <label className="flex items-center gap-2 text-sm">
-                <span className="text-muted">Looser</span>
-                <input
-                  type="range"
-                  min={THRESHOLD.min}
-                  max={THRESHOLD.max}
-                  step={THRESHOLD.step}
-                  value={threshold}
-                  onChange={(e) => setThreshold(Number(e.target.value))}
-                  aria-label="Grouping strictness"
-                  className="w-32 accent-[var(--accent)]"
-                />
-                <span className="text-muted">Stricter</span>
-              </label>
               <button onClick={downloadZip} disabled={!keepSet.size || zipping} className="btn">
                 {zipping ? "Zipping…" : `Download ${keepSet.size} kept`}
               </button>
@@ -375,13 +382,44 @@ export default function Home() {
             </div>
           )}
 
-          <p className="mt-4 text-sm text-muted">Tap a photo to keep or skip it.</p>
+          <ControlsPanel
+            level={level}
+            onLevel={(l) => {
+              setLevel(l);
+              setPreset(null);
+            }}
+            trusted={structure.trust.trusted}
+            reason={structure.trust.reason}
+            hasTimes={photos.some((p) => p.meta?.time != null)}
+            threshold={threshold}
+            onThreshold={(t) => {
+              setThreshold(t);
+              setPreset(null);
+            }}
+            controls={controls}
+            onControls={changeControls}
+            preset={preset}
+            onPreset={applyPreset}
+          />
+
+          <p className="mt-4 text-sm text-muted">
+            Tap a photo to keep or skip it. Your taps stay when you change the settings.
+          </p>
 
           <div className="mt-4 space-y-6">
             {bursts.map((b) => (
-              <BurstCard key={b.ranked.map((p) => p.id).join("-")} burst={b} keep={keepSet} onToggle={toggle} />
+              <BurstCard
+                key={b.ranked.map((p) => p.id).join("-")}
+                burst={b}
+                keep={keepSet}
+                onToggle={toggle}
+                level={level}
+                span={structure.trust.trusted ? timeSpan(b.ranked) : ""}
+              />
             ))}
           </div>
+
+          <RejectedTray photos={rejected} rescued={rescued} onRescue={(id) => setKept(id, true)} />
 
           <p className="mt-10 text-center text-xs text-muted">
             Model {meta?.run ?? "Keepr scorer"} · {progress.ms.toFixed(0)} ms per photo for the model,{" "}
@@ -391,6 +429,172 @@ export default function Home() {
         </section>
       )}
     </main>
+  );
+}
+
+const LEVEL_LABEL: Record<Level, string> = { event: "Event", scene: "Scene", person: "Person", burst: "Burst" };
+const LEVEL_HINT: Record<Level, string> = {
+  event: "Split where the shooting pauses for a long time or moves venue",
+  scene: "One place and moment, split along the timeline",
+  person: "Split when the main person changes (next speaker, next prize winner)",
+  burst: "Near-identical shots",
+};
+
+function groupNoun(level: Level, n: number) {
+  const w = { event: "event", scene: "scene", person: "group", burst: "burst" }[level];
+  return n === 1 ? w : `${w}s`;
+}
+
+/** "14:03–14:20" from the photos' shot times (camera clock), or "" */
+function timeSpan(ps: Photo[]) {
+  const ts = ps.map((p) => p.meta?.time).filter((t): t is number => t != null);
+  if (!ts.length) return "";
+  const hm = (t: number) => new Date(t * 1000).toISOString().slice(11, 16);
+  const [a, b] = [hm(Math.min(...ts)), hm(Math.max(...ts))];
+  return a === b ? a : `${a}–${b}`;
+}
+
+function ControlsPanel(props: {
+  level: Level;
+  onLevel: (l: Level) => void;
+  trusted: boolean;
+  reason: string;
+  hasTimes: boolean;
+  threshold: number;
+  onThreshold: (t: number) => void;
+  controls: Controls;
+  onControls: (c: Partial<Controls>) => void;
+  preset: PresetName | null;
+  onPreset: (p: PresetName) => void;
+}) {
+  const { level, controls: c } = props;
+  return (
+    <div className="card mt-4 space-y-4 p-4 text-sm sm:p-5" data-testid="controls">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 w-20 text-muted">Preset</span>
+        {(Object.keys(PRESETS) as PresetName[]).map((name) => (
+          <button
+            key={name}
+            onClick={() => props.onPreset(name)}
+            aria-pressed={props.preset === name}
+            title={PRESETS[name].hint}
+            className={`rounded-full border px-3 py-1 transition ${props.preset === name ? "border-accent bg-accent text-accent-ink" : "border-line hover:border-accent"}`}
+          >
+            {PRESETS[name].label}
+          </button>
+        ))}
+        {props.preset === null && <span className="text-xs text-muted">Custom</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 w-20 text-muted">Group by</span>
+        <div role="radiogroup" aria-label="Group by" className="inline-flex overflow-hidden rounded-full border border-line">
+          {LEVELS.map((l) => {
+            const off = l === "event" && !props.trusted;
+            return (
+              <button
+                key={l}
+                role="radio"
+                aria-checked={level === l}
+                disabled={off}
+                onClick={() => props.onLevel(l)}
+                title={off ? "Needs reliable shot times" : LEVEL_HINT[l]}
+                className={`px-3 py-1 transition disabled:opacity-35 ${level === l ? "bg-accent text-accent-ink" : "hover:bg-surface-2"}`}
+              >
+                {LEVEL_LABEL[l]}
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-xs text-muted">{LEVEL_HINT[level]}</span>
+      </div>
+      {!props.trusted && props.hasTimes && (
+        <p className="text-xs text-muted" data-testid="time-note">
+          {props.reason}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+        {level === "burst" && (
+          <label className="flex items-center gap-2">
+            <span className="text-muted">Bursts: looser</span>
+            <input
+              type="range"
+              min={THRESHOLD.min}
+              max={THRESHOLD.max}
+              step={THRESHOLD.step}
+              value={props.threshold}
+              onChange={(e) => props.onThreshold(Number(e.target.value))}
+              aria-label="Grouping strictness"
+              className="w-28 accent-[var(--accent)]"
+            />
+            <span className="text-muted">stricter</span>
+          </label>
+        )}
+        <label className="flex items-center gap-2">
+          <span className="text-muted">Always keep top</span>
+          <select
+            value={c.keepTop}
+            onChange={(e) => props.onControls({ keepTop: Number(e.target.value) })}
+            aria-label="Keep top N per group"
+            className="rounded-lg border border-line bg-surface px-2 py-1"
+          >
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          <span className="text-muted">Close calls: keep both</span>
+          <input
+            type="range"
+            min={CLOSE_CALL.relaxed}
+            max={CLOSE_CALL.strict}
+            step={CLOSE_CALL.step}
+            value={c.closeCall}
+            onChange={(e) => props.onControls({ closeCall: Number(e.target.value) })}
+            aria-label="Keep strictness"
+            className="w-28 accent-[var(--accent)]"
+          />
+          <span className="text-muted">pick one</span>
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={c.protectOpen}
+            onChange={(e) => props.onControls({ protectOpen: e.target.checked })}
+            className="accent-[var(--accent)]"
+          />
+          <span>Never drop a shot where everyone&apos;s eyes are open</span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+/** Photos the settings dropped, with a Rescue button each (D42). */
+function RejectedTray({ photos, rescued, onRescue }: { photos: Photo[]; rescued: number; onRescue: (id: number) => void }) {
+  return (
+    <details className="card mt-8 p-4 sm:p-5" data-testid="rejected">
+      <summary className="cursor-pointer text-sm font-semibold">
+        Rejected ({photos.length}){rescued > 0 && <span className="font-normal text-muted"> · {rescued} rescued</span>}
+      </summary>
+      {photos.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">Nothing rejected.</p>
+      ) : (
+        <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
+          {photos.map((p) => (
+            <li key={p.id} className="text-xs">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.thumb} alt={p.name} className="aspect-[4/3] w-full rounded-lg bg-line object-cover" />
+              <button onClick={() => onRescue(p.id)} className="btn-ghost mt-1 h-7 w-full px-2 text-xs">
+                Rescue
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }
 
@@ -415,10 +619,14 @@ function BurstCard({
   burst,
   keep,
   onToggle,
+  level = "burst",
+  span = "",
 }: {
   burst: Burst<Photo>;
   keep: Set<number>;
   onToggle: (id: number) => void;
+  level?: Level;
+  span?: string;
 }) {
   const { ranked, faces, p, verdict } = burst;
   // The pick puts faces first (D33): say why when faces, not image quality, decided it.
@@ -429,6 +637,8 @@ function BurstCard({
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">
           {verdict === "single" ? "Single photo" : `${ranked.length} photos`}
+          {level !== "burst" && <span className="ml-2 font-normal text-muted">{LEVEL_LABEL[level]}</span>}
+          {span && <span className="ml-2 font-normal text-muted tabular-nums">{span}</span>}
         </h2>
         {why && (
           <span className="text-sm text-muted" data-testid="face-why">

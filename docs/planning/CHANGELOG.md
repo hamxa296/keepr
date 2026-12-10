@@ -2,6 +2,11 @@
 
 Versions follow `MAJOR.MINOR` (see [README](README.md)). Newest first.
 
+## Event grouping design
+
+### 1.1 — 10 Dec 2026
+- **Built** (decisions.md D41) in `app/lib/events.ts`. Changes from 1.0: burst time limit 30 s (was ~10 s), transfer-stamp rule = one identical stamp on > 50% of a camera's photos (was ≤ 20 per second), pixel-agreement margin 0.05 (was 0.1).
+
 ## Roadmap & Paper Plan
 
 ### 1.5 — 6 Dec 2026

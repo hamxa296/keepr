@@ -4,6 +4,7 @@
 import type { InferenceSession } from "onnxruntime-web";
 import { colourLayout, type Features } from "@/lib/bursts";
 import { DETECT_SIDE, type Eyes, type FaceChecker, checkFaces, runFaceState } from "@/lib/eyes";
+import { readMeta, type PhotoMeta } from "@/lib/events";
 import { embedFace } from "@/lib/faceid";
 import type { Box } from "@/lib/facedetect";
 import { decode, isImage, shrink, toTensorData } from "@/lib/images";
@@ -24,6 +25,10 @@ export type Photo = Features & {
   stages: Stages;
   /** null when the eye check is off or failed for this photo */
   eyes: Eyes | null;
+  /** shot time, camera and GPS from EXIF, for event grouping (D41) */
+  meta: PhotoMeta;
+  /** width in px of the face behind each people[] vector */
+  faceWidths: number[] | null;
 };
 
 export type Stages = { prep: number; model: number; find: number; mesh: number; faceId: number };
@@ -67,6 +72,7 @@ export async function processPhotos(
     if (signal?.cancelled) break;
     let photo: Photo | null = null;
     try {
+      const shot = await readMeta(file); // EXIF header only, ~1 ms
       const bmp = await decode(file);
       const t0 = performance.now();
       // The scorer gets the full photo, exactly as validated at export (D12); shrinking to 1024 px first
@@ -81,6 +87,7 @@ export async function processPhotos(
       const shrinkMs = performance.now() - t3;
       let eyes: Eyes | null = null;
       let people: Float32Array[] | null = null;
+      let faceWidths: number[] | null = null;
       if (eyeChecker) {
         try {
           const r = await checkFaces(eyeChecker, bmp, work, !!faceEmbedder, hint);
@@ -90,6 +97,7 @@ export async function processPhotos(
           stages.mesh = r.ms.mesh + r.ms.state;
           if (faceEmbedder) {
             const t2 = performance.now();
+            faceWidths = r.widths;
             people = [];
             for (const crop of r.crops) people.push(await embedFace(faceEmbedder, crop));
             stages.faceId = performance.now() - t2;
@@ -97,6 +105,7 @@ export async function processPhotos(
         } catch {
           eyes = null;
           people = null;
+          faceWidths = null;
         }
       }
       { const w = window as unknown as { __kp: Record<string, unknown> }; (w.__kp ??= {})[file.name] = { eyes, stages }; }
@@ -113,6 +122,8 @@ export async function processPhotos(
         embed,
         layout: colourLayout(work),
         people,
+        faceWidths,
+        meta: shot,
         ms,
         stages,
       };

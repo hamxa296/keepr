@@ -152,7 +152,7 @@ export async function checkFaces(
   work: OffscreenCanvas,
   wantCrops: boolean,
   hint: Box[] = [],
-): Promise<{ eyes: Eyes; crops: Float32Array[]; boxes: Box[]; ms: { find: number; mesh: number; state: number } }> {
+): Promise<{ eyes: Eyes; crops: Float32Array[]; widths: number[]; boxes: Box[]; ms: { find: number; mesh: number; state: number } }> {
   const t0 = performance.now();
   const k = work.width / bmp.width;
   type Found = { box: Box; c: OffscreenCanvas; pts: Pt[]; orig: Pt[]; smile: number; cx: number; cy: number; width: number };
@@ -236,6 +236,7 @@ export async function checkFaces(
   return {
     eyes: { faces, closed, blurry, smiles, covered },
     crops,
+    widths: wantCrops ? judged.map((f) => f.width) : [], // face width (px) behind each crop, for the person split (D41)
     boxes: kept,
     ms: { find: t1 - t0, mesh: t2 - t1, state: t3 - t2 },
   };
