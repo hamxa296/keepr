@@ -8,6 +8,10 @@ responsive). Photos are grouped into bursts (D18/D19). Each burst gets **Best** 
 (calibrated P(top beats runner-up) < 0.60), and faces with closed eyes are flagged. Tap photos to keep
 or skip, then download the kept ones as a zip. Nothing is uploaded.
 
+**Video (`/video`).** Pick a short clip: Keepr reads about 30 frames, drops repeats and blurry frames, ranks the
+rest with the same scorer and shows the top 3 (closed eyes flagged). Save any frame as a full-resolution JPEG. Same
+steps as `scripts/best_frame.py`; results and limits in D38.
+
 **Lab (`/lab`).** The feasibility-week checks:
 
 | Page | Checklist task |

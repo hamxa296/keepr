@@ -1,0 +1,23 @@
+{
+ "what": "Best frame from a video (D38). Aggregates only; the clips, frames and labels stay on the labeller's laptop.",
+ "clips": 24,
+ "labeller": "one teammate, own phone clips (people, pets, motion), labelled from the candidate frames; ties allowed",
+ "sampling": "scripts/best_frame.py defaults: <=4 fps, ~30 frames per clip, dedup 2.0, blur filter 0.35 x median",
+ "candidates_per_clip_mean": 31.4,
+ "chance_top1": {"one_over_n": 0.057, "with_ties": 0.088},
+ "top1_exact": {
+  "middle_frame": "0/24",
+  "sharpest_frame": "7/24",
+  "keepr_locked_D25_raw_frames": "12/24",
+  "keepr_locked_D25_rescored_from_saved_jpegs": "11/24",
+  "keepr_final_robust_heldout_D31": "9/24"
+ },
+ "top1_within_1_neighbour": {"middle_frame": "3/24", "sharpest_frame": "9/24", "keepr_locked_D25": "16/24", "keepr_final_robust_heldout_D31": "13/24"},
+ "keepr_pick_in_top3": {"keepr_locked_D25": "14/24", "keepr_final_robust_heldout_D31": "14/24"},
+ "paired_vs_sharpest_exact_mcnemar": {
+  "keepr_locked_D25": {"keepr_only": 9, "sharpest_only": 4, "both": 3, "p_two_sided": 0.267},
+  "keepr_final_robust_heldout_D31": {"keepr_only": 6, "sharpest_only": 4, "both": 3, "p_two_sided": 0.754}
+ },
+ "top2_margin_predicts_miss": false,
+ "notes": "3 of 760 candidate frames were deleted by the labeller before re-scoring (none was a pick). Re-scoring reads the saved q95 JPEGs, which moved one locked-model pick."
+}

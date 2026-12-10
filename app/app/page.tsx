@@ -201,6 +201,9 @@ export default function Home() {
           <span className="mr-2 hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted sm:inline-flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> On-device · nothing uploaded
           </span>
+          <Link href="/video" className="btn-ghost h-9 px-3">
+            Video
+          </Link>
           <Link href="/lab" className="btn-ghost h-9 px-3">
             Lab
           </Link>

@@ -4,6 +4,29 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D38 · Best frame from a video: an extra application, beats the phone's middle frame, not yet proven better than "sharpest frame" (10 Dec 2026)
+
+**Why look at video.** The burst results (D30, D31) showed Keepr can't choose between already-good shots, because the choice comes down to taste. Frames of a phone video differ in exactly what Keepr learned from Phototriage: motion blur, half-blinks, mid-movement. So "best frame from a video" is a fair test of the technical-quality claim and a useful feature. It is not in the brief; we treat it as an extension, like task 15.
+
+**Method (`scripts/best_frame.py`).** Sample at most 4 fps and about 30 frames per clip (long clips are sampled more sparsely). Drop near-duplicate neighbours (32×32 grey mean abs diff < 2.0), keeping the sharpest frame of each run, then drop frames whose Laplacian variance is below 0.35 × the clip median (never fewer than 3). Score the rest with the Keepr scorer (hflip TTA) and rank. Baselines: the middle frame (what a phone shows by default) and the sharpest frame (Laplacian variance, no learning). A teammate labelled 24 of their own clips (1.5–73 s, 7–200 candidates each, ties allowed) by renaming their favourite candidate(s) `BEST_`. Clips, frames and labels stay on their laptop; `results/video_best_frame/summary.json` has aggregates only.
+
+| top-1 on 24 clips (chance 0.06, 0.09 counting ties) | exact | within 1 neighbouring candidate | user's pick in Keepr top 3 |
+|---|---|---|---|
+| Middle frame | 0/24 | 3/24 | |
+| Sharpest frame | 7/24 (0.29) | 9/24 | |
+| Keepr, locked model (D25) | 12/24 (0.50) | 16/24 | 14/24 |
+| **Keepr, final robust_heldout (D31, what the app ships)** | **9/24 (0.38)** | 13/24 | 14/24 |
+
+Paired against "sharpest" (exact McNemar): locked 9 wins vs 4 losses, p = 0.27; final 6 vs 4, p = 0.75. **Keepr is clearly better than chance and than the middle frame, but its lead over the sharpest frame is not significant** with 24 clips. At the locked model's rate it would take about 50–60 clips to prove. The top-2 score margin is the same for hits and misses, so the app does not show "Not sure" for video; it shows the top 3 instead. The final model is weaker here than the locked one (9 vs 12): the robustness fine-tune spreads scores on damaged photos, which may matter less between video frames. One labeller and 24 clips, so this is not separated from noise.
+
+**App (`/video`, linked from the home header).** Same pipeline in the browser (`app/lib/video.ts`, unit-tested in `app/tests/video.test.mjs`). The video is decoded by a `<video>` element and seeked frame by frame, and each frame is scored by the shipped INT8 scorer. Nothing is uploaded. The page shows the Keepr pick, the top 3 (with the D20 closed-eye flag) and every candidate, and saves any frame as a full-resolution JPEG. Checked on a real 12.4 s phone clip: same #1 frame as the Python script (0.41 s vs 0.40 s). The other picks can differ slightly because the browser seeks to slightly different times and runs INT8. Speed: 18–35 s for 30 frames with the browser pane hidden in the background; seeking and full-resolution JPEG encoding dominate, not the model.
+
+**Alternatives.** Scoring every frame (slower, mostly duplicates); a "sharpest frame" rule only (nearly as good on this set, and it can't judge composition); face-first ordering as in the burst pick (D33), left out so that the app does what was evaluated.
+
+**What it gives us.** A positive, honestly bounded application for the report ("Application / extension"), and a feature in the app. Future work: more clips and a second labeller, to settle the comparison with "sharpest".
+
+---
+
 ## D36 · Per-photo speed: face finding cut from ~1 s to ~20 ms on burst shots; warm-up; speed shown per stage (10 Dec 2026)
 
 **What.** hamza saw "100+ ms per photo". Profiled per stage in the cloud container (headless Chromium, 4 shared cores, so absolute numbers are noisy and slower than his laptop). The number the app showed was the scorer only (resize + EffB0), averaged over all photos including the cold first one; the D35 face checks were not even in it. Findings and changes:
