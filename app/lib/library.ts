@@ -3,7 +3,7 @@
 // for grouping. Nothing leaves the device.
 import type { InferenceSession } from "onnxruntime-web";
 import { colourLayout, type Features } from "@/lib/bursts";
-import { DETECT_SIDE, type Eyes, type FaceChecker, checkFaces } from "@/lib/eyes";
+import { DETECT_SIDE, type Eyes, type FaceChecker, checkFaces, runFaceState } from "@/lib/eyes";
 import { embedFace } from "@/lib/faceid";
 import type { Box } from "@/lib/facedetect";
 import { decode, isImage, shrink, toTensorData } from "@/lib/images";
@@ -83,11 +83,11 @@ export async function processPhotos(
       let people: Float32Array[] | null = null;
       if (eyeChecker) {
         try {
-          const r = checkFaces(eyeChecker, bmp, work, !!faceEmbedder, hint);
+          const r = await checkFaces(eyeChecker, bmp, work, !!faceEmbedder, hint);
           hint = r.boxes;
           eyes = r.eyes;
           stages.find = shrinkMs + r.ms.find;
-          stages.mesh = r.ms.mesh;
+          stages.mesh = r.ms.mesh + r.ms.state;
           if (faceEmbedder) {
             const t2 = performance.now();
             people = [];
@@ -145,6 +145,7 @@ export async function warmUp(
     c.getContext("2d")!.fillRect(0, 0, 256, 256);
     eyeChecker.det.detect(c as unknown as HTMLCanvasElement);
     eyeChecker.lm.detect(c as unknown as HTMLCanvasElement);
+    if (eyeChecker.state) await runFaceState(eyeChecker.state, [new Float32Array(eyeChecker.state.size ** 2)]);
   }
   if (faceEmbedder) await embedFace(faceEmbedder, new Float32Array(3 * 112 * 112));
 }

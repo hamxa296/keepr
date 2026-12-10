@@ -94,6 +94,13 @@ test("faces first: a hidden face counts as a bad face", () => {
   assert.equal(c.faces[1].hidden, 1);
 });
 
+test("faces first: a face the face-state model sees as covered counts as hidden (D37)", () => {
+  // same 2 faces in both; in photo 0 one is behind a hand
+  const b = reviewBurst([{ id: 0, score: 9, eyes: { ...f(2, 0), covered: 1 } }, { id: 1, score: 1, eyes: f(2, 0) }], 1);
+  assert.equal(b.ranked[0].id, 1);
+  assert.equal(b.faces[1].hidden, 1);
+});
+
 test("faces first: blur, then smiles, break ties; no face check counts as fine", () => {
   const b = reviewBurst([
     { id: 0, score: 9, eyes: f(1, 0, 1) },

@@ -1,4 +1,7 @@
-// Closed-eye check in the browser, same method as the face pseudo-labels (src/keepr/face_labels.py, D20):
+// Face checks in the browser. Since D37 the eyes-open / smiling / covered calls come from our own trained
+// face-state CNN (src/keepr/face_state.py, MobileNetV3-Small on a 112-px grey face crop, INT8 weights,
+// /models/face_state_int8.onnx + face_state.json). When that file is missing the D20 rules below are used:
+// Closed-eye check, same method as the face pseudo-labels (src/keepr/face_labels.py, D20):
 // MediaPipe FaceLandmarker, eye aspect ratio (EAR) from the 6-point eye landmarks in pixels, both eyes
 // averaged, eyes open when EAR >= 0.204 (fit on CEW closed vs CelebA open faces). A blurred face gives a
 // low EAR too (the landmarker cannot see the lids), so faces whose 112-px crop has Laplacian variance
@@ -9,6 +12,8 @@ import type { FaceDetector, FaceLandmarker } from "@mediapipe/tasks-vision";
 import { shrink } from "@/lib/images";
 import { type Box, createFaceDetector, detectNear, detectTiled } from "@/lib/facedetect";
 import { alignFace } from "@/lib/faceid";
+import type { InferenceSession } from "onnxruntime-web";
+import { createSession, loadOrt } from "@/lib/ort";
 
 export const EAR_OPEN = 0.204;
 export const SHARP_MIN = 116.8;
@@ -22,7 +27,50 @@ const REMOTE_MODEL =
 
 /** faces: sharp faces checked; closed / smiles: of those, eyes closed / smiling; blurry: faces too
  * blurred to check (faces + blurry = every face big enough to judge) */
-export type Eyes = { faces: number; closed: number; blurry: number; smiles: number };
+export type Eyes = { faces: number; closed: number; blurry: number; smiles: number; covered?: number };
+
+/** Our face-state model (D37): grey 112-px crop around the mesh box -> P(eyes open, smiling, covered). */
+export type FaceState = { session: InferenceSession; size: number; side: number; thresholds: Record<string, number> };
+const STATE_META = "/models/face_state.json";
+
+export async function createFaceState(): Promise<FaceState | null> {
+  try {
+    const meta = await fetch(STATE_META).then((r) => (r.ok ? r.json() : null));
+    if (!meta) return null;
+    const session = await createSession(`/models/${meta.file}`, "wasm");
+    return { session, size: meta.size, side: meta.side, thresholds: meta.thresholds };
+  } catch {
+    return null;
+  }
+}
+
+/** The crop the model was trained on (face_state.crop_face): square on the mesh box centre, side x its
+ * longer edge, grey (mean of R, G, B is close enough to OpenCV's weighted grey for a CNN; we use the
+ * same 0.299/0.587/0.114 weights anyway), values 0..1. */
+export function stateCrop(src: OffscreenCanvas, pts: Pt[], size = 112, sideK = 1.1): Float32Array {
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const side = sideK * Math.max(x1 - x0, y1 - y0);
+  const c = new OffscreenCanvas(size, size);
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, (x0 + x1) / 2 - side / 2, (y0 + y1) / 2 - side / 2, side, side, 0, 0, size, size);
+  const { data } = ctx.getImageData(0, 0, size, size);
+  const out = new Float32Array(size * size);
+  for (let i = 0; i < out.length; i++) out[i] = (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]) / 255;
+  return out;
+}
+
+/** P(eyes open), P(smiling), P(covered) for each crop, one batched run. */
+export async function runFaceState(fs: FaceState, crops: Float32Array[]): Promise<Float32Array[]> {
+  if (!crops.length) return [];
+  const ort = await loadOrt();
+  const n = fs.size * fs.size, x = new Float32Array(crops.length * n);
+  crops.forEach((c, i) => x.set(c, i * n));
+  const out = await fs.session.run({ [fs.session.inputNames[0]]: new ort.Tensor("float32", x, [crops.length, 1, fs.size, fs.size]) });
+  const p = out[fs.session.outputNames[0]].data as Float32Array;
+  return crops.map((_, i) => p.slice(i * 3, i * 3 + 3));
+}
 
 /** MediaPipe's wasm prints its INFO/WARNING log lines through console.error, which the Next.js dev
  * overlay counts as "Issues". Drop only those lines; real errors still go through. */
@@ -53,7 +101,8 @@ export async function createEyeChecker(): Promise<FaceChecker> {
     outputFaceBlendshapes: true,
     minFaceDetectionConfidence: 0.5,
   });
-  return { lm, det };
+  const state = await createFaceState();
+  return { lm, det, state };
 }
 
 type Pt = { x: number; y: number };
@@ -64,7 +113,7 @@ export function ear(pts: Pt[], idx: number[]) {
   return (dist(p[1], p[5]) + dist(p[2], p[4])) / (2 * dist(p[0], p[3]) + 1e-6);
 }
 
-export type FaceChecker = { lm: FaceLandmarker; det: FaceDetector };
+export type FaceChecker = { lm: FaceLandmarker; det: FaceDetector; state?: FaceState | null };
 
 /** Faces are found with tiled BlazeFace on the photo shrunk to this long side (`work`, shared with the
  * scorer), then each face is re-read from the full-resolution photo. */
@@ -77,8 +126,8 @@ const MIN_FACE_PX = 40;
 /** Background faces (bystanders) narrower than this share of the largest face are not judged. */
 const MAIN_FACE_SHARE = 0.4;
 
-export function checkEyes(fc: FaceChecker, bmp: ImageBitmap): Eyes {
-  return checkFaces(fc, bmp, shrink(bmp, DETECT_SIDE), false).eyes;
+export async function checkEyes(fc: FaceChecker, bmp: ImageBitmap): Promise<Eyes> {
+  return (await checkFaces(fc, bmp, shrink(bmp, DETECT_SIDE), false)).eyes;
 }
 
 /** Eye/smile/blur counts for every main face, plus (when asked) an aligned ArcFace crop of every sharp
@@ -87,13 +136,13 @@ export function checkEyes(fc: FaceChecker, bmp: ImageBitmap): Eyes {
  * stage shots); each face is then meshed on its own zoomed-in crop of the full-resolution photo.
  * Blurred faces get no crop: blur pulls same-person similarity down toward the cut-off (0.37 on the
  * blurred demo shots vs 0.96+ sharp), so they would cause false splits. */
-export function checkFaces(
+export async function checkFaces(
   fc: FaceChecker,
   bmp: ImageBitmap,
   work: OffscreenCanvas,
   wantCrops: boolean,
   hint: Box[] = [],
-): { eyes: Eyes; crops: Float32Array[]; boxes: Box[]; ms: { find: number; mesh: number } } {
+): Promise<{ eyes: Eyes; crops: Float32Array[]; boxes: Box[]; ms: { find: number; mesh: number; state: number } }> {
   const t0 = performance.now();
   const k = work.width / bmp.width;
   type Found = { box: Box; c: OffscreenCanvas; pts: Pt[]; orig: Pt[]; smile: number; cx: number; cy: number; width: number };
@@ -132,7 +181,8 @@ export function checkFaces(
   const largest = Math.max(0, ...found.map((f) => f.width));
   const crops: Float32Array[] = [];
   const kept: Box[] = [];
-  let faces = 0, closed = 0, blurry = 0, smiles = 0;
+  let faces = 0, closed = 0, blurry = 0, smiles = 0, covered = 0;
+  const judged: Found[] = [];
   for (const f of found) {
     if (f.width < MIN_FACE_PX || f.width < MAIN_FACE_SHARE * largest) continue;
     kept.push(f.box);
@@ -146,11 +196,34 @@ export function checkFaces(
       continue;
     }
     faces++;
-    if (wantCrops) crops.push(alignFace(f.c, f.pts));
-    if ((ear(f.pts, LEFT_EYE) + ear(f.pts, RIGHT_EYE)) / 2 < EAR_OPEN) closed++;
-    if (f.smile >= SMILE_MIN) smiles++;
+    judged.push(f);
   }
-  return { eyes: { faces, closed, blurry, smiles }, crops, boxes: kept, ms: { find: t1 - t0, mesh: performance.now() - t1 } };
+  const t2 = performance.now();
+  if (fc.state) {
+    // our trained model (D37); a covered face counts as covered only, its eyes/smile are not judged
+    const th = fc.state.thresholds;
+    const ps = await runFaceState(fc.state, judged.map((f) => stateCrop(f.c, f.pts, fc.state!.size, fc.state!.side)));
+    for (const [pOpen, pSmile, pCov] of ps) {
+      if (pCov >= th.covered) covered++;
+      else {
+        if (pOpen < th.eyes_open) closed++;
+        if (pSmile >= th.smile) smiles++;
+      }
+    }
+  } else {
+    for (const f of judged) {
+      if ((ear(f.pts, LEFT_EYE) + ear(f.pts, RIGHT_EYE)) / 2 < EAR_OPEN) closed++;
+      if (f.smile >= SMILE_MIN) smiles++;
+    }
+  }
+  if (wantCrops) for (const f of judged) crops.push(alignFace(f.c, f.pts));
+  const t3 = performance.now();
+  return {
+    eyes: { faces, closed, blurry, smiles, covered },
+    crops,
+    boxes: kept,
+    ms: { find: t1 - t0, mesh: t2 - t1, state: t3 - t2 },
+  };
 }
 
 /** Variance of the 4-neighbour Laplacian of the face crop, grey, resized to 112x112 first

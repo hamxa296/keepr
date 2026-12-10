@@ -4,7 +4,7 @@ import { NOT_SURE_BELOW, sigmoid } from "./bursts.ts";
 
 /** eyes: faces = sharp faces checked, closed / smiles of those, blurry = faces too blurred to check;
  * null or absent = not checked */
-export type FaceCounts = { faces: number; closed: number; blurry: number; smiles: number };
+export type FaceCounts = { faces: number; closed: number; blurry: number; smiles: number; covered?: number };
 export type Scored = { id: number; score: number; eyes?: FaceCounts | null };
 export type Verdict = "single" | "best" | "not-sure";
 /** faces[i] is the face rank of ranked[i] */
@@ -15,6 +15,7 @@ export type Burst<P extends Scored> = { ranked: P[]; faces: FaceRank[]; p: numbe
 //      many fewer faces this photo shows than the burst's best shot;
 //   2. blurred faces; 3. more smiles; 4. the model's image-quality score.
 // A photo with no face check counts as having no face problems (we can't penalise what we didn't see).
+//   (D37: "hidden" also counts faces our face-state model sees as covered: hand, mask, sunglasses, object.)
 export type FaceRank = { bad: number; closed: number; hidden: number; blurry: number; smiles: number };
 
 export function faceRanks(photos: Scored[]): FaceRank[] {
@@ -22,7 +23,7 @@ export function faceRanks(photos: Scored[]): FaceRank[] {
   const most = Math.max(0, ...photos.filter((p) => p.eyes).map(seen));
   return photos.map((p) => {
     if (!p.eyes) return { bad: 0, closed: 0, hidden: 0, blurry: 0, smiles: 0 };
-    const hidden = most - seen(p);
+    const hidden = most - seen(p) + (p.eyes.covered ?? 0);
     return { bad: p.eyes.closed + hidden, closed: p.eyes.closed, hidden, blurry: p.eyes.blurry, smiles: p.eyes.smiles };
   });
 }
