@@ -1,0 +1,15 @@
+{
+ "id": "hamxa296/keepr-ablate-rerun-shared",
+ "title": "keepr-ablate-rerun-shared",
+ "code_file": "run.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_internet": true,
+ "dataset_sources": [
+  "hamxa296/phototriage-keepr"
+ ],
+ "competition_sources": [],
+ "kernel_sources": []
+}
