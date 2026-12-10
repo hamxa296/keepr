@@ -1,7 +1,7 @@
 // Unit tests for burst grouping and the review verdicts. Run: npm test (node's built-in runner).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cosine, groupBursts, normalise, similarity, NOT_SURE_BELOW } from "../lib/bursts.ts";
+import { cosine, differentPeople, groupBursts, normalise, similarity, NOT_SURE_BELOW } from "../lib/bursts.ts";
 import { defaultKeeps, reviewBurst } from "../lib/review.ts";
 
 const v = (...xs) => normalise(Float32Array.from(xs));
@@ -102,4 +102,31 @@ test("faces first: blur, then smiles, break ties; no face check counts as fine",
     { id: 3, score: 3, eyes: null },
   ], 1);
   assert.deepEqual(b.ranked.map((r) => r.id), [2, 3, 1, 0]);
+});
+
+// face-ID vectors: unit vectors on separate axes are different people (cosine 0)
+const person = (k, noise = 0) => normalise(Float32Array.from({ length: 8 }, (_, i) => (i === k ? 1 : noise)));
+
+test("person split: a new or swapped person splits, someone leaving the frame does not", () => {
+  const A = person(0), A2 = person(0, 0.1), B = person(1), C = person(2);
+  assert.equal(differentPeople([A], [A2]), false); // same person, slightly different shot
+  assert.equal(differentPeople([A], [B]), true); // portrait of A, then of B in the same spot
+  assert.equal(differentPeople([A, B], [A, C]), true); // presenter A stays, recipient changes
+  assert.equal(differentPeople([A, B], [A]), false); // B turned away or stepped out
+  assert.equal(differentPeople([A], null), false); // no faces checked: no opinion
+  assert.equal(differentPeople([], [B]), false);
+});
+
+test("person split: photos of different people never share a burst, even at the loosest slider", () => {
+  const layout = normalise(Float32Array.from({ length: 6 }, (_, i) => i + 1)); // identical scene
+  const items = [
+    { embed: null, layout, people: [person(0)] },
+    { embed: null, layout, people: [person(0, 0.1)] },
+    { embed: null, layout, people: [person(1)] },
+    { embed: null, layout, people: null }, // no faces: joins whichever group by scene alone
+  ];
+  const groups = groupBursts(similarity(items), 0.3);
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups.find((g) => g.includes(0)).filter((i) => i < 3), [0, 1]);
+  assert.ok(!groups.find((g) => g.includes(2)).includes(0));
 });

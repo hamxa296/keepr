@@ -36,4 +36,6 @@ for (const url of MODELS) {
     console.warn(`Could not download ${url} (${e.message}); the app will fetch it from Google at runtime.`);
   }
 }
+if (!existsSync(join(pub, "models", "face_embed.onnx")))
+  console.warn("No public/models/face_embed.onnx: bursts won't split by person (D34). Run: python app/scripts/get_face_model.py");
 console.log("assets ready in public/ort, public/mediapipe, public/models");

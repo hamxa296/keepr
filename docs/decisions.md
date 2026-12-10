@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D34 · Bursts split by person: pretrained face-ID (MobileFaceNet), no retraining (10 Dec 2026)
+
+**What.** Burst grouping (`app/lib/bursts.ts`) now refuses to put two photos in one burst when both have faces and the photo with fewer faces shows someone who is not in the other. Every sharp face found by the FaceLandmarker is aligned to the ArcFace 112×112 template from 5 mesh points (iris centres, nose tip, mouth corners) and embedded by InsightFace MobileFaceNet `w600k_mbf` (ArcFace loss, WebFace600K, INT8 weights 3.5 MB, FP32 vs INT8 cosine ≥ 0.995), all in the browser (`app/lib/faceid.ts`). Two faces are the same person at cosine ≥ 0.3. Such pairs are a hard cannot-link in the average-linkage clustering, so the split holds at every slider setting. A person turning away or walking in does not split; a new or swapped person does (the presenter-stays, recipient-changes case from D24). Model fetched by `app/scripts/get_face_model.py` (not committed: licence is non-commercial research only); without it the app groups as before.
+
+**Check (cloud, sample photos only).** Same person (Eileen Collins demo shots, open/closed-eye copies): cosine 0.82–0.99 on sharp shots, but 0.37–0.55 on the blurred copies, near the cut-off. So blurred faces get no embedding (no opinion) rather than risk false splits. Sample-photo grouping and all e2e checks unchanged. **Not yet measured on different people**: the cloud has no multi-person photos, so the 0.3 cut-off is the usual ArcFace verification range, not tuned here; check on gallery bursts on the laptop (scores only leave it).
+
+**Alternatives.** (a) The D24 full level-3 design (constant vs varying roles per scene, time order): needs the event/scene levels first; too much for 13 Dec. (b) Re-use the scorer embed or CLIP on face crops: trained for quality / semantics, not identity (D24 table). (c) Person re-ID on body crops (OSNet): heavier, confused by matching outfits. (d) Train our own face-ID head: no time, no identity labels.
+
+**Why.** hamza saw different people in the same spot merged even at the strictest slider, because the scene features barely change when only the face does. A pretrained face-recognition net is the cheapest strong identity signal, needs no training, and the rule fits in one sentence. Face embeddings are biometric data: they stay in browser memory and are never saved or sent.
+
+---
+
 ## D33 · Burst pick puts faces first: closed eyes and hidden faces, then blur, then smiles, then image quality (10 Dec 2026)
 
 **What.** In the app, each burst is now ordered by a fixed list of keys (`app/lib/review.ts`): (1) bad faces = faces with eyes closed + faces hidden, where hidden = how many fewer checkable faces this photo shows than the burst's best shot (someone covered, turned away or out of frame); (2) fewer blurred faces; (3) more smiles; (4) the EffB0 scorer's image-quality score. Every face MediaPipe FaceLandmarker finds (up to 10, at least 48 px wide in the 1280-px image) is checked: eyes from EAR >= 0.204, smile from the mouthSmile blendshapes >= 0.3378 (both thresholds from D20, fit on CEW/CelebA), blur from Laplacian variance < 116.8. If every shot has a closed eye, the one with the fewest wins. When the top two differ on faces the verdict is Best with no Not sure; when they tie on faces the calibrated quality gap decides as before. Each thumbnail shows its problems (e.g. "Eyes closed ×2 · 1 face hidden") and the burst says when faces decided the pick. No retraining; the scorer is unchanged.

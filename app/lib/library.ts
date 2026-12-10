@@ -1,9 +1,11 @@
 // The Keepr pipeline for a batch of photos: decode, make a small thumbnail, score with the shipped
-// model (score + embed in one pass), and take the 8x8 colour layout for grouping. Nothing leaves the device.
+// model (score + embed in one pass), check faces and who is in the photo, and take the 8x8 colour layout
+// for grouping. Nothing leaves the device.
 import type { InferenceSession } from "onnxruntime-web";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import { colourLayout, type Features } from "@/lib/bursts";
-import { type Eyes, checkEyes } from "@/lib/eyes";
+import { type Eyes, checkFaces } from "@/lib/eyes";
+import { embedFace } from "@/lib/faceid";
 import { decode, isImage, toTensorData } from "@/lib/images";
 import { type ScorerMeta, SCORER, runScorer } from "@/lib/ort";
 
@@ -48,6 +50,7 @@ export async function processPhotos(
   onProgress: (done: number, total: number, photo: Photo | null) => void,
   signal?: { cancelled: boolean },
   eyeChecker?: FaceLandmarker | null,
+  faceEmbedder?: InferenceSession | null,
 ): Promise<{ photos: Photo[]; failed: string[] }> {
   const size = meta?.size ?? 224;
   const resize = meta?.resize ?? SCORER.resize;
@@ -62,11 +65,18 @@ export async function processPhotos(
       const { score, embed } = await runScorer(session, toTensorData(bmp, size, resize, meta?.mean, meta?.std), size);
       const ms = performance.now() - t0;
       let eyes: Eyes | null = null;
+      let people: Float32Array[] | null = null;
       if (eyeChecker) {
         try {
-          eyes = checkEyes(eyeChecker, bmp);
+          const r = checkFaces(eyeChecker, bmp, !!faceEmbedder);
+          eyes = r.eyes;
+          if (faceEmbedder) {
+            people = [];
+            for (const crop of r.crops) people.push(await embedFace(faceEmbedder, crop));
+          }
         } catch {
           eyes = null;
+          people = null;
         }
       }
       photo = {
@@ -80,6 +90,7 @@ export async function processPhotos(
         score,
         embed,
         layout: colourLayout(bmp),
+        people,
         ms,
       };
       bmp.close();

@@ -3,6 +3,10 @@
 //  - an 8x8 colour layout (per-channel standardised): where things are, robust to blur and exposure.
 // The scorer was fine-tuned to rank quality, so its features alone split a sharp shot from a blurred
 // copy of the same scene; the colour layout holds those together (decisions.md D18).
+// Person split (D34): when both photos have faces and the one with fewer faces shows someone who is not
+// in the other (face-ID cosine below SAME_PERSON for every face there), the pair is marked as different
+// people and can never share a burst, whatever the slider says. Someone turning away or walking in
+// does not split a burst; a new or swapped person does.
 // Groups come from average-linkage clustering, stopped when the closest pair of groups is below the
 // threshold the user sets with the slider.
 
@@ -48,7 +52,20 @@ export function cosine(a: Float32Array, b: Float32Array) {
   return s;
 }
 
-export type Features = { embed: Float32Array | null; layout: Float32Array };
+/** ArcFace cosine at or above which two faces count as the same person (D34) */
+export const SAME_PERSON = 0.3;
+/** Similarity given to a pair of photos of different people: low enough that average linkage never joins them */
+export const DIFFERENT_PEOPLE = -1;
+
+/** people: one L2-normalised face-ID embedding per face; null or absent when not checked */
+export type Features = { embed: Float32Array | null; layout: Float32Array; people?: Float32Array[] | null };
+
+/** True when both photos have faces and the one with fewer faces has someone the other lacks. */
+export function differentPeople(a: Float32Array[] | null | undefined, b: Float32Array[] | null | undefined) {
+  if (!a?.length || !b?.length) return false;
+  const [few, many] = a.length <= b.length ? [a, b] : [b, a];
+  return few.some((f) => Math.max(...many.map((g) => cosine(f, g))) < SAME_PERSON);
+}
 
 /** Blended similarity matrix. Falls back to the colour layout alone if the model has no `embed`. */
 export function similarity(items: Features[]): number[][] {
@@ -59,7 +76,7 @@ export function similarity(items: Features[]): number[][] {
       const a = items[i], b = items[j];
       const lay = cosine(a.layout, b.layout);
       const s = a.embed && b.embed ? MODEL_WEIGHT * cosine(a.embed, b.embed) + (1 - MODEL_WEIGHT) * lay : lay;
-      S[i][j] = S[j][i] = s;
+      S[i][j] = S[j][i] = differentPeople(a.people, b.people) ? DIFFERENT_PEOPLE : s;
     }
   }
   return S;
@@ -71,19 +88,26 @@ export function groupBursts(S: number[][], threshold: number): number[][] {
   let groups = S.map((_, i) => [i]);
   // Running sums of similarity between groups make each merge O(n).
   let sum = S.map((row) => row.slice());
+  // Groups holding a pair of different people (D34) are never merged, even if other photos pull them together.
+  let block = S.map((row) => row.map((v) => v <= DIFFERENT_PEOPLE));
   while (groups.length > 1) {
     let best = -Infinity, ba = -1, bb = -1;
     for (let a = 0; a < groups.length; a++) {
       for (let b = 0; b < a; b++) {
+        if (block[a][b]) continue;
         const avg = sum[a][b] / (groups[a].length * groups[b].length);
         if (avg > best) [best, ba, bb] = [avg, a, b];
       }
     }
     if (best < threshold) break;
     groups[bb] = [...groups[bb], ...groups[ba]].sort((x, y) => x - y);
-    for (let k = 0; k < groups.length; k++) sum[bb][k] = sum[k][bb] = sum[bb][k] + sum[ba][k];
+    for (let k = 0; k < groups.length; k++) {
+      sum[bb][k] = sum[k][bb] = sum[bb][k] + sum[ba][k];
+      block[bb][k] = block[k][bb] = block[bb][k] || block[ba][k];
+    }
     groups = groups.filter((_, k) => k !== ba);
     sum = sum.filter((_, k) => k !== ba).map((row) => row.filter((_, k) => k !== ba));
+    block = block.filter((_, k) => k !== ba).map((row) => row.filter((_, k) => k !== ba));
   }
   return groups.sort((x, y) => x[0] - y[0]);
 }

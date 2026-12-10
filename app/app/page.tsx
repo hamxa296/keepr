@@ -7,6 +7,7 @@ import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import type { InferenceSession } from "onnxruntime-web";
 import { THRESHOLD, groupBursts, similarity } from "@/lib/bursts";
 import { createEyeChecker } from "@/lib/eyes";
+import { createFaceEmbedder } from "@/lib/faceid";
 import { type Photo, processPhotos, sortPhotos } from "@/lib/library";
 import { type ScorerMeta, createSession, enableOrtProxy, loadScorerMeta, shippedModelUrl } from "@/lib/ort";
 import { type Burst, type FaceRank, defaultKeeps, faceOrder, reviewBurst } from "@/lib/review";
@@ -39,6 +40,7 @@ async function filesFromDrop(dt: DataTransfer): Promise<File[]> {
 export default function Home() {
   const session = useRef<InferenceSession | null>(null);
   const eyeChecker = useRef<FaceLandmarker | null>(null);
+  const faceEmbedder = useRef<InferenceSession | null>(null);
   const cancel = useRef({ cancelled: false });
   const [meta, setMeta] = useState<ScorerMeta | null>(null);
   const [stage, setStage] = useState<Stage>("loading");
@@ -66,6 +68,8 @@ export default function Home() {
         setHasEmbed(s.outputNames.includes("embed"));
         // The closed-eye check is optional: if MediaPipe fails to load, the app works without it.
         eyeChecker.current = await createEyeChecker().catch(() => null);
+        // Face-ID for the person split (D34); optional too: without it, bursts are grouped as before.
+        faceEmbedder.current = eyeChecker.current ? await createFaceEmbedder() : null;
         if (cancelled) return;
         setStage("ready");
       } catch (e) {
@@ -100,6 +104,7 @@ export default function Home() {
         },
         cancel.current,
         eyeChecker.current,
+        faceEmbedder.current,
       );
       setPhotos(res.photos);
       setFailed(res.failed);

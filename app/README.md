@@ -61,6 +61,11 @@ wasm files into `public/ort/` and `public/mediapipe/` (same version as installed
 `blaze_face_short_range.tflite` and `face_landmarker.task` (closed-eye check) into `public/models/`. Rerun it with `npm run setup-assets`.
 None of these files, nor any `.onnx`, are committed.
 
+Splitting bursts by person (D34) needs the face-ID model: run `python app/scripts/get_face_model.py`
+once from the repo root (downloads InsightFace buffalo_s, keeps MobileFaceNet `w600k_mbf`, writes
+`public/models/face_embed.onnx`, 3.5 MB INT8). Its licence is non-commercial research only. Without
+it the app works and groups bursts as before.
+
 ## Notes
 
 - The dev server sends COOP/COEP headers (`next.config.ts`), so onnxruntime-web runs

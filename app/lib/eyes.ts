@@ -6,6 +6,7 @@
 // mouthSmileLeft/Right blendshapes >= 0.3378 (fit on CelebA Smiling, D20). The burst pick uses these
 // counts before image quality (lib/review.ts, D33).
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
+import { alignFace } from "@/lib/faceid";
 
 export const EAR_OPEN = 0.204;
 export const SHARP_MIN = 116.8;
@@ -63,6 +64,14 @@ export function ear(pts: Pt[], idx: number[]) {
 }
 
 export function checkEyes(lm: FaceLandmarker, bmp: ImageBitmap): Eyes {
+  return checkFaces(lm, bmp, false).eyes;
+}
+
+/** Eye/smile/blur counts, plus (when asked) an aligned ArcFace crop of every sharp face for the person
+ * split (lib/faceid.ts). Blurred faces get no crop: blur pulls same-person similarity down toward the
+ * cut-off (0.37 on the blurred demo shots vs 0.96+ sharp), so they would cause false splits. */
+export function checkFaces(lm: FaceLandmarker, bmp: ImageBitmap, wantCrops: boolean): { eyes: Eyes; crops: Float32Array[] } {
+  const crops: Float32Array[] = [];
   const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
   const W = Math.round(bmp.width * k), H = Math.round(bmp.height * k);
   const c = new OffscreenCanvas(W, H);
@@ -80,12 +89,13 @@ export function checkEyes(lm: FaceLandmarker, bmp: ImageBitmap): Eyes {
       continue;
     }
     faces++;
+    if (wantCrops) crops.push(alignFace(c, pts));
     if ((ear(pts, LEFT_EYE) + ear(pts, RIGHT_EYE)) / 2 < EAR_OPEN) closed++;
     const bs = res.faceBlendshapes?.[i]?.categories ?? [];
     const smile = bs.filter((c) => c.categoryName.startsWith("mouthSmile")).map((c) => c.score);
     if (smile.length && smile.reduce((a, b) => a + b, 0) / smile.length >= SMILE_MIN) smiles++;
   }
-  return { faces, closed, blurry, smiles };
+  return { eyes: { faces, closed, blurry, smiles }, crops };
 }
 
 /** Variance of the 4-neighbour Laplacian of the face crop, grey, resized to 112x112 first
