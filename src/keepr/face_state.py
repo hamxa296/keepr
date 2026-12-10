@@ -115,6 +115,29 @@ def prep(a) -> str:
             if r is None:
                 continue
             crops.append(r[0]); geos.append(r[1]); ys.append(y); ss.append(s); keep_paths.append(os.path.basename(path))
+    if a.pt_pseudo and a.image_root:   # round 2 (D37b): real-photo faces with confident rule labels
+        import cv2
+        lab = pd.read_csv(a.labels)
+        chk = pd.read_csv(a.check)
+        bad_imgs = set(lab[lab.face_id.isin(chk.face_id)].img_path)   # never train on a check-set photo
+        pt = lab[(lab.dataset == "phototriage") & ~lab.img_path.isin(bad_imgs)]
+        n0 = len(ys)
+        for r in pt.itertuples():
+            e = 0.0 if r.ear < a.ear_closed else (1.0 if r.ear > a.ear_open else -1.0)
+            sm = 1.0 if r.smile_score > 0.6 else (0.0 if r.smile_score < 0.1 else -1.0)
+            if e < 0 and sm < 0:
+                continue
+            g = cv2.imread(os.path.join(a.image_root, r.img_path), cv2.IMREAD_GRAYSCALE)
+            if g is None:
+                continue
+            crops.append(crop_face(g, [float(v) for v in r.bbox.split(",")]))
+            geos.append(np.array([0.38, 0.72, 0.22, 0.78], np.float32))
+            ys.append((e, sm)); ss.append(2); keep_paths.append(r.face_id)
+        y2 = np.array(ys[n0:])
+        msg = (f"prep: Phototriage pseudo-labelled faces {len(ys) - n0} (check-set photos excluded: {len(bad_imgs)}), "
+               f"eyes closed {(y2[:, 0] == 0).sum()} open {(y2[:, 0] == 1).sum()}, smile {(y2[:, 1] == 1).sum()}/{(y2[:, 1] == 0).sum()}")
+        print(msg, flush=True)
+        open(os.path.join(a.out, "report.txt"), "a").write(msg + "\n")
     crops, geos, ys, ss = np.stack(crops), np.stack(geos), np.array(ys, np.float32), np.array(ss, np.int8)
     rng = np.random.default_rng(0)
     split = (rng.random(len(ys)) < 0.15).astype(np.int8)            # 1 = val
@@ -312,9 +335,9 @@ def train(a):
     torch.manual_seed(a.seed)
     d = dict(np.load(os.path.join(a.out, "crops.npz")))
     tr = d["split"] == 0
-    # CEW (closed eyes) is ~5% of faces: show it 4x as often
+    # CEW (closed eyes) and the real-photo faces (src 2) are small: show them 4x as often
     idx = np.where(tr)[0]
-    idx = np.concatenate([idx] + [idx[d["src"][idx] == 0]] * 3)
+    idx = np.concatenate([idx] + [idx[d["src"][idx] != 1]] * 3)
     ds = FaceSet(d["crops"][idx], d["geo"][idx], d["y"][idx], True, a.p_occ, a.seed)
     dl = torch.utils.data.DataLoader(ds, batch_size=a.bs, shuffle=True, num_workers=a.workers, drop_last=True,
                                      persistent_workers=False)
@@ -377,7 +400,7 @@ def evaluate(a):
     for h in HEADS:
         lines.append(f"  {h:<10} n={val[h]['n']:<6} thr {val[h]['thr']:.2f}  acc {val[h]['acc']:.3f}  bal_acc {val[h]['bal_acc']:.3f}")
     ok = (Yv[:, 0] >= 0) & (Yv[:, 2] == 0)
-    for s, name in ((0, "CEW closed"), (1, "CelebA open")):
+    for s, name in ((0, "CEW"), (1, "CelebA"), (2, "Phototriage pseudo")):
         sel = ok & (src_v == s)
         if sel.any():
             lines.append(f"  eyes on clean {name}: acc {((Pv[sel, 0] >= thr['eyes_open']) == Yv[sel, 0]).mean():.3f} (n={sel.sum()})")
@@ -432,15 +455,21 @@ def export(a):
     torch.onnx.export(w, x, fp32, input_names=["face"], output_names=["probs"], opset_version=17,
                       dynamic_axes={"face": {0: "n"}, "probs": {0: "n"}}, dynamo=False)
     from pathlib import Path
+    from keepr.export import quantize_dynamic
     quantize_weights_only(Path(fp32), Path(int8))
+    dyn = os.path.join(a.out, "face_state_int8_dynamic.onnx")
+    quantize_dynamic(Path(fp32), Path(dyn))
     import onnxruntime as ort
     xs = np.random.default_rng(0).random((16, 1, SIZE, SIZE), dtype=np.float32)
     ref = w(torch.from_numpy(xs)).detach().numpy()
     diff = {}
-    for f in (fp32, int8):
+    for f in (fp32, int8, dyn):
         s = ort.InferenceSession(f, providers=["CPUExecutionProvider"])
         diff[os.path.basename(f)] = float(np.abs(s.run(None, {"face": xs})[0] - ref).max())
     met = json.load(open(os.path.join(a.out, "metrics.json")))
+    # ship the smallest file whose outputs stay within 0.02 of torch (round 1: weights-only INT8 was off by 0.14)
+    ship = next((f for f in (int8, dyn) if diff[os.path.basename(f)] <= 0.02), fp32)
+    int8 = ship
     meta = {"size": SIZE, "side": SIDE, "grey": True, "heads": HEADS, "thresholds": met["thresholds"],
             "file": os.path.basename(int8), "params": sum(p.numel() for p in m.parameters()),
             "bytes": os.path.getsize(int8), "max_abs_diff": diff}
@@ -468,6 +497,9 @@ def main(argv=None):
     ap.add_argument("--p-occ", type=float, default=0.3)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--no-pretrained", action="store_true")
+    ap.add_argument("--pt-pseudo", action="store_true", help="add Phototriage faces with confident rule labels")
+    ap.add_argument("--ear-closed", type=float, default=0.16)
+    ap.add_argument("--ear-open", type=float, default=0.26)
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     if a.step in ("prep", "all"):
