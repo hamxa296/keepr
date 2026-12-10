@@ -1,0 +1,16 @@
+{
+ "id": "hamxa296/keepr-explain",
+ "title": "keepr-explain",
+ "code_file": "run.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_internet": true,
+ "dataset_sources": [
+  "hamxa296/phototriage-keepr",
+  "hamxa296/keepr-final-robust"
+ ],
+ "competition_sources": [],
+ "kernel_sources": []
+}
