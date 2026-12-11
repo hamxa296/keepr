@@ -28,7 +28,7 @@ Sources: report `report/keepr_report.pdf`, decision log `docs/decisions.md` (Dn)
 
 ### A4. What did *not* work (2 min) — say this confidently, it's the story
 1. **VLM teacher (Qwen2.5-VL-7B), logit distillation.** Asked about each pair in both orders. It picked the *second* photo 96 % of the time (position bias). Averaging the two orders' log-odds cancels the bias, but the debiased answers were near 50/50. Student: no accuracy gain (0.714), but ECE halved. (D14, D15)
-2. **Four single-factor ablations × 3 seeds:** EfficientNet-B2, 288 px, shared crop/flip per pair, soft labels. All within ~2 sd of baseline. Soft labels' only gain is calibration (ECE 0.108 → 0.049). (Table III, D16, D23)
+2. **Four single-factor ablations × 3 seeds:** EfficientNet-B2, 288 px, shared crop/flip per pair, soft labels. Val all-pairs (selection metric) stays within ~2 sd of baseline. Only 288 px helps a little, on high-agreement pairs only (+1.9 val hi, +2.2 test hi, low spread), at 1.7x training time and 1.3x latency, about a third of KD's gain, so not adopted. B2 is worse everywhere; shared aug's one-seed 0.738 test settles at 0.729 ± 0.011. Soft labels' only gain is calibration (ECE 0.108 → 0.049). (Ablation table, D16, D23, D44)
 3. **Cleaner teacher (frozen CLIP-B/16 head, cross-fitted):** no position bias, better than Qwen on every teacher metric; student still didn't move (0.726). One number per already-labelled pair adds little. (D21)
 
 ### A5. The insight and the fix: feature distillation (2 min)
@@ -95,7 +95,7 @@ Next.js static site, ONNX Runtime Web (wasm) + MediaPipe, nothing uploaded. Drop
 9. **Why EfficientNet-B0?** Strong accuracy per parameter, ONNX-exportable, ~5 M params, fits the browser budget. B2 was tested as an ablation and was worse.
 10. **Why only 4 epochs?** 10-epoch run peaked at epoch 1, then overfit (val loss doubled). Fewer epochs = same best checkpoint, less GPU.
 11. **Why no colour jitter or blur augmentation?** Those change exactly the quality cues the model judges (exposure, sharpness); it would teach the model to ignore them.
-12. **Your ablations show nothing works. Isn't that a failed experiment?** It's a result: with an ImageNet CNN the recipe isn't the bottleneck; it pointed us to pre-training. The brief rewards explaining with data, not only hitting targets.
+12. **Your ablations show almost nothing works. Isn't that a failed experiment?** It's a result (288 px gives a small high-agreement gain but doesn't move the selection metric and costs 1.3x latency): with an ImageNet CNN the recipe isn't the bottleneck; it pointed us to pre-training. The brief rewards explaining with data, not only hitting targets.
 13. **Why do Qurat's seeds 0 and 2 only report val all-pairs?** Only training logs were committed for those seeds; val all-pairs is the selection metric and is in the log. Test column uses seeds with prediction files.
 14. **Why do soft labels improve calibration but not accuracy?** The target becomes the vote fraction, so the model is trained to be 60 % sure on a 3–2 vote instead of 100 %. Ranking (accuracy) barely changes, confidence does.
 

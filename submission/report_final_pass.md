@@ -10,7 +10,7 @@ Status key: ✅ checked by Claude (11 Dec, 04:00 PKT) · ⏳ needs a person · �
 |---|---|---|---|
 | 1 | Requirements spec, ranked conflicting targets | Sec. IV, Table I (+ `docs/requirements.md`) | ✅ |
 | 2 | Data analysis + baseline, in-distribution vs shifted | Sec. V, Table II; Sec. VII-A (Step 1); Table on shifted sets | ✅ baseline (3 seeds) on both shifted sets filled 11 Dec |
-| 3 | Ablations (≥ 4, one factor, 3 seeds) + efficiency study | Table "ablations" (4 factors × 3 seeds); Sec. VIII (3 strategies), Pareto figure, INT8 table | ✅ (test column for B2/288/shared is 1 seed: Qurat's seeds 0 and 2 have no prediction files) |
+| 3 | Ablations (≥ 4, one factor, 3 seeds) + efficiency study | Table "ablations" (4 factors × 3 seeds); Sec. VIII (3 strategies), Pareto figure, INT8 table | ✅ all 4 factors × 3 seeds on val all, val hi, test hi (seeds 0 and 2 rerun 11 Dec, D44) |
 | 4 | Robustness, calibration, OOD, failure cases | Sec. IX (stress fig., reliability fig., OOD table, shifted table), Sec. X (shortcut table, Grad-CAM fig., 5 failures) | ✅ |
 | 5 | Working prototype | Sec. XI + app figure; repo `app/` | ✅ |
 | 6 | Model card + trade-off justification | Appendix A (+ `docs/model_card.md`), Sec. XII | ✅ |
@@ -44,7 +44,7 @@ Every number in the report carries a grey `[source]` tag pointing to a `results/
 | Final ECE (stress run) / not-sure / acc sure vs not | 0.046 / 34 % / 0.758 vs 0.509 | results/stress/stress_metrics.json | ✅ |
 | KD 3 seeds val hi / test hi / val all | 0.774 ± 0.007 / 0.760 ± 0.013 / 0.694 ± 0.006 | results/ablations/summary.csv (from r3a, r3b) | ✅ |
 | Baseline 3 seeds | 0.656 ± 0.004 val all, 0.714 ± 0.019 test hi | results/ablations/summary.csv; D27 | ✅ |
-| Ablation rows | B2 0.646, 288 0.658, shared 0.661, soft 0.665 (val all) | results/ablations/summary.csv | ✅ |
+| Ablation rows | B2 0.646, 288 0.658, shared 0.662, soft 0.665 (val all); test hi 0.693 / 0.736 / 0.729 / 0.717 | results/ablations/summary.csv | ✅ |
 | McNemar val / test | p = 9e-5 / 0.11 | results/significance.json | ✅ |
 | Probe table | 0.833 … 0.654 | D25 (results/probe/summary.csv) | ✅ |
 | Pareto: final 5.3 M, 47 ms | | results/pareto/pareto_table.csv | ✅ |
