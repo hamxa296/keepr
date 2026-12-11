@@ -13,11 +13,11 @@ FACTORS = {
     "Baseline EffB0, 224 px, hard labels, independent aug (D27)": [
         "baseline_effb0/20261204_effb0_s0e4", "baseline_effb0/20261129_effb0_s1", "baseline_effb0/20261129_effb0_s2"],
     "Backbone: EfficientNet-B2 (7.7M)": [
-        "ablations/20261209_effb2_s0", "ablations/20261205_effb2_s1", "ablations/20261209_effb2_s2"],
+        "ablations/20261211_effb2_s0", "ablations/20261205_effb2_s1", "ablations/20261211_effb2_s2"],
     "Input size: 288 px": [
-        "ablations/20261209_effb0_288_s0", "ablations/20261205_effb0_288_s1", "ablations/20261209_effb0_288_s2"],
+        "ablations/20261211_effb0_288_s0", "ablations/20261205_effb0_288_s1", "ablations/20261211_effb0_288_s2"],
     "Augmentation: shared crop/flip per pair": [
-        "ablations/20261209_effb0_shared_s0", "ablations/20261205_effb0_shared_s1", "ablations/20261209_effb0_shared_s2"],
+        "ablations/20261211_effb0_shared_s0", "ablations/20261205_effb0_shared_s1", "ablations/20261211_effb0_shared_s2"],
     "Loss: soft labels (vote fraction)": [
         "ablations/20261205_effb0_soft_s0", "ablations/20261205_effb0_soft_s1", "ablations/20261205_effb0_soft_s2"],
     "Teacher: CLIP-L + SigLIP2 feature KD (D25)": [

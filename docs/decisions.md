@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D44 · Task 4 ablations complete: seeds 0 and 2 rerun with predictions; 288 px is a small hi-pair gain, nothing else moves (11 Dec 2026)
+
+**What.** Qurat's 9 Dec seeds 0 and 2 for B2, 288 px and shared aug committed only `log.csv`, so the report's test column was seed 1 only (D43). We reran those 6 runs on Kaggle (`notebooks/runs/ablate_rerun_*`, code 27f80a0, run names `20261211_*`) and now have test metrics for all 3 seeds. Table: `results/ablations/README.md`, `summary.csv`. Alternative: fetch Qurat's own outputs; not possible overnight (her Kaggle items are private and need the exact ref), and hamza was asleep.
+
+**Results (mean ± sd, 3 seeds; val all / val hi / test hi).** Baseline 0.656 / 0.712 / 0.714. B2 0.646 / 0.704 / 0.693: worse. 288 px 0.658 / 0.731 / 0.736: +1.9 val hi and +2.2 test hi with low seed spread, but no change on val all-pairs, the selection metric. Shared aug 0.662 / 0.724 / 0.729: within noise. Soft labels 0.665 / 0.725 / 0.717, ECE 0.049 (unchanged). Two-teacher KD 0.694 / 0.774 / 0.760 for scale.
+
+**Finding (corrects D43's "all inside noise").** 288 px gives a small but consistent gain on high-agreement pairs. We still don't adopt it: it costs 1.7× training time and 1.3× browser latency, does not move the selection metric, and is a third of the KD gain. It is a candidate to combine with KD in future work. B2 is worse at 1.45× the parameters, which supports staying at B0.
+
+**Reproducibility.** The reruns match Qurat's val logs exactly for B2 and 288 px (same seeds, same best val_acc to 4 decimals); shared aug differs by up to 0.8 points per seed (same mean), so that path is not bit-deterministic.
+
+---
+
 ## D43 · Report, model card and viva pack: the report tells the project as a story; ablation table from logs; paired significance; honest AI disclosure (11 Dec 2026)
 
 **What.** Tracker tasks 10–14. `report/keepr_report.tex` (IEEEtran conference, 11 pages, PDF committed), `docs/model_card.md`, `docs/viva_pack.md` (walkthrough, numbers, 44 mock questions), `docs/report_final_pass.md`, `docs/submission_checklist.md`. New result files: `results/ablations/summary.csv` (`scripts/ablation_summary.py`), `results/significance.json` (`scripts/significance.py`); report figures `report/figures/journey.png`, `reliability_final.png` (`scripts/plot_journey.py`, `scripts/plot_reliability_report.py`).
