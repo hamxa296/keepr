@@ -1,0 +1,79 @@
+{
+ "n": 194,
+ "closed": 30,
+ "thresholds": {
+  "ear_open": 0.2042,
+  "blink_closed": 0.2872,
+  "source": "D20 fit on CEW/CelebA"
+ },
+ "all_faces": {
+  "ear": {
+   "flags": 56,
+   "true_closed": 20,
+   "false_flags": 36,
+   "missed_closed": 10,
+   "balanced_acc": 0.724
+  },
+  "blink": {
+   "flags": 56,
+   "true_closed": 21,
+   "false_flags": 35,
+   "missed_closed": 9,
+   "balanced_acc": 0.743
+  },
+  "ear_and_blink": {
+   "flags": 46,
+   "true_closed": 20,
+   "false_flags": 26,
+   "missed_closed": 10,
+   "balanced_acc": 0.754
+  },
+  "ear_or_blink": {
+   "flags": 66,
+   "true_closed": 21,
+   "false_flags": 45,
+   "missed_closed": 9,
+   "balanced_acc": 0.713
+  }
+ },
+ "sharp_faces": {
+  "n": 163,
+  "closed": 24,
+  "ear": {
+   "flags": 45,
+   "true_closed": 16,
+   "false_flags": 29,
+   "missed_closed": 8,
+   "balanced_acc": 0.729
+  },
+  "blink": {
+   "flags": 41,
+   "true_closed": 16,
+   "false_flags": 25,
+   "missed_closed": 8,
+   "balanced_acc": 0.743
+  },
+  "ear_and_blink": {
+   "flags": 35,
+   "true_closed": 16,
+   "false_flags": 19,
+   "missed_closed": 8,
+   "balanced_acc": 0.765
+  },
+  "ear_or_blink": {
+   "flags": 51,
+   "true_closed": 16,
+   "false_flags": 35,
+   "missed_closed": 8,
+   "balanced_acc": 0.707
+  }
+ },
+ "ear_flags_dropped_by_and": {
+  "n": 10,
+  "were_truly_closed": 0
+ },
+ "open_faces_flagged_by_ear": {
+  "smile_0": 0.098,
+  "smile_1": 0.274
+ }
+}

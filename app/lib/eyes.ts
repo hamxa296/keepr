@@ -3,7 +3,9 @@
 // /models/face_state_int8.onnx + face_state.json). When that file is missing the D20 rules below are used:
 // Closed-eye check, same method as the face pseudo-labels (src/keepr/face_labels.py, D20):
 // MediaPipe FaceLandmarker, eye aspect ratio (EAR) from the 6-point eye landmarks in pixels, both eyes
-// averaged, eyes open when EAR >= 0.204 (fit on CEW closed vs CelebA open faces). A blurred face gives a
+// averaged, eyes open when EAR >= 0.204 (fit on CEW closed vs CelebA open faces). Since D45 a face is
+// flagged only when the landmarker's eyeBlink blendshape also reads closed (lib/eyerule.ts): fewer false
+// flags on smiling faces, no closed eye lost on the hand-labelled set. A blurred face gives a
 // low EAR too (the landmarker cannot see the lids), so faces whose 112-px crop has Laplacian variance
 // below 116.8 (the D20 "sharp" threshold) are skipped instead of flagged. Smiles: mean of the
 // mouthSmileLeft/Right blendshapes >= 0.3378 (fit on CelebA Smiling, D20). The burst pick uses these
@@ -14,8 +16,9 @@ import { type Box, createFaceDetector, detectNear, detectTiled } from "@/lib/fac
 import { alignFace } from "@/lib/faceid";
 import type { InferenceSession } from "onnxruntime-web";
 import { createSession, loadOrt } from "@/lib/ort";
+import { eyesShut } from "@/lib/eyerule";
 
-export const EAR_OPEN = 0.204;
+export { BLINK_CLOSED, EAR_OPEN, eyesShut } from "@/lib/eyerule";
 export const SHARP_MIN = 116.8;
 export const SMILE_MIN = 0.3378;
 const CROP = 112;
@@ -155,7 +158,7 @@ export async function checkFaces(
 ): Promise<{ eyes: Eyes; crops: Float32Array[]; widths: number[]; boxes: Box[]; ms: { find: number; mesh: number; state: number } }> {
   const t0 = performance.now();
   const k = work.width / bmp.width;
-  type Found = { box: Box; c: OffscreenCanvas; pts: Pt[]; orig: Pt[]; smile: number; cx: number; cy: number; width: number };
+  type Found = { box: Box; c: OffscreenCanvas; pts: Pt[]; orig: Pt[]; smile: number; blink: number | null; cx: number; cy: number; width: number };
   const found: Found[] = [];
   // Shots in a burst look alike, so first look where the faces were in the previous photo (hint, as
   // fractions of the photo's width and height); only if that finds fewer faces, search everywhere (D36).
@@ -185,8 +188,10 @@ export async function checkFaces(
     if (found.some((f) => Math.hypot(f.cx - cx, f.cy - cy) < 0.5 * Math.max(f.width, width))) continue; // same face twice
     const bs = res.faceBlendshapes?.[best]?.categories ?? [];
     const sm = bs.filter((x) => x.categoryName.startsWith("mouthSmile")).map((x) => x.score);
+    const bl = bs.filter((x) => x.categoryName.startsWith("eyeBlink")).map((x) => x.score);
+    const blink = bl.length ? bl.reduce((a, v) => a + v, 0) / bl.length : null;
     const toOrig = (p: Pt) => ({ x: bx - side / 2 + (p.x * side) / FACE_CROP, y: by - side / 2 + (p.y * side) / FACE_CROP });
-    found.push({ box: scaled(b, 1 / work.width, 1 / work.height), c, pts, orig: pts.map(toOrig), smile: sm.length ? sm.reduce((a, v) => a + v, 0) / sm.length : 0, cx, cy, width });
+    found.push({ box: scaled(b, 1 / work.width, 1 / work.height), c, pts, orig: pts.map(toOrig), smile: sm.length ? sm.reduce((a, v) => a + v, 0) / sm.length : 0, blink, cx, cy, width });
   }
   const largest = Math.max(0, ...found.map((f) => f.width));
   const crops: Float32Array[] = [];
@@ -220,14 +225,14 @@ export async function checkFaces(
         covered++;
         continue;
       }
-      const shut = use.has("eyes_open") ? pOpen < th.eyes_open : (ear(f.pts, LEFT_EYE) + ear(f.pts, RIGHT_EYE)) / 2 < EAR_OPEN;
+      const shut = use.has("eyes_open") ? pOpen < th.eyes_open : eyesShut((ear(f.pts, LEFT_EYE) + ear(f.pts, RIGHT_EYE)) / 2, f.blink);
       const smiling = use.has("smile") ? pSmile >= th.smile : f.smile >= SMILE_MIN;
       if (shut) closed++;
       if (smiling) smiles++;
     }
   } else {
     for (const f of judged) {
-      if ((ear(f.pts, LEFT_EYE) + ear(f.pts, RIGHT_EYE)) / 2 < EAR_OPEN) closed++;
+      if (eyesShut((ear(f.pts, LEFT_EYE) + ear(f.pts, RIGHT_EYE)) / 2, f.blink)) closed++;
       if (f.smile >= SMILE_MIN) smiles++;
     }
   }

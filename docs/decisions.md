@@ -4,6 +4,31 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D45 · Closed-eye flag needs two signals to agree: EAR and the landmarker's blink score (12 Dec 2026)
+
+**What.** A face is flagged "eyes closed" only when both readings of the FaceLandmarker mesh say so: EAR < 0.204 **and** the eyeBlink blendshape (mean of left and right) >= 0.287. Before, EAR alone decided. Code: `app/lib/eyerule.ts` (used by `app/lib/eyes.ts`), 3 unit tests. Check: `python scripts/eye_rule_check.py` -> `results/face_check/eye_rules.json`. No new model, no retraining, no extra run time (the app already asks the landmarker for blendshapes, for the smile score). The scorer and the pick order (D33) are unchanged.
+
+**Why look.** The eye check is the weakest part of the pick (balanced accuracy 0.724 on the 194 hand-labelled faces, D30) and it sits first in the pick order, so a false flag overrides the quality score. On the check set the EAR rule flags 27% of open-eyed smiling faces against 10% of open-eyed non-smiling ones: a smile narrows the lids.
+
+**Results (194 hand-labelled Phototriage faces, 30 closed; both thresholds are the D20 fits on CEW/CelebA, not tuned on this set).**
+
+| rule | flags | truly closed | false flags | closed eyes missed | balanced acc. |
+|---|---|---|---|---|---|
+| EAR (old) | 56 | 20 | 36 | 10 | 0.724 |
+| blink score alone | 56 | 21 | 35 | 9 | 0.743 |
+| **EAR and blink (new)** | 46 | 20 | 26 | 10 | **0.754** |
+| EAR or blink | 66 | 21 | 45 | 9 | 0.713 |
+
+On the 163 faces sharp enough for the app to check (24 closed): false flags 29 -> 19, closed eyes caught 16 -> 16, balanced accuracy 0.729 -> 0.765. The 10 flags the new rule drops were all open eyes. If dropped flags were as often right as EAR flags in general (36%), ten misses in a row would have a chance of about 1%. On CEW closed-eye faces the new rule still flags 98.4% (EAR 99.6%). The app's closed-eye test photos (painted-shut portrait, near and far) still flag: blink 0.46-0.53, EAR 0.04-0.06.
+
+**Limits.** 30 closed faces is a small set, and the rule was picked after looking at four variants on it, so read this as "a third fewer false flags, no catches lost here", not as a proven gain in general. A third of real closed eyes are still missed and most flags are still false (26 of 46): the eye check stays the weak link, and what it needs is hand-labelled real closed-eye faces (D37). The blink values come from the Python pseudo-label run (whole photo); the app meshes a zoomed crop, as it already did for EAR. Not measured on burst picks: we have no burst set with eye labels.
+
+**Alternatives.** Blink score alone (+0.02, inside the noise: 95% interval -0.02 to +0.07). A smile-dependent EAR threshold (needs fitting on labelled smiling closed-eye faces we do not have). Our own eye model (D37: failed to transfer). Leave it (keeps 10 false flags we can remove for free).
+
+**What it gives us.** Fewer good smiling shots pushed down by a wrong "eyes closed" flag, at no cost in speed or size, with a one-line rule that is easy to defend in the viva.
+
+---
+
 ## D44 · Task 4 ablations complete: seeds 0 and 2 rerun with predictions; 288 px is a small hi-pair gain, nothing else moves (11 Dec 2026)
 
 **What.** Qurat's 9 Dec seeds 0 and 2 for B2, 288 px and shared aug committed only `log.csv`, so the report's test column was seed 1 only (D43). We reran those 6 runs on Kaggle (`notebooks/runs/ablate_rerun_*`, code 27f80a0, run names `20261211_*`) and now have test metrics for all 3 seeds. Table: `results/ablations/README.md`, `summary.csv`. Alternative: fetch Qurat's own outputs; not possible overnight (her Kaggle items are private and need the exact ref), and hamza was asleep.
