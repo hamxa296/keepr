@@ -1,0 +1,24 @@
+{
+ "run": "20261210_effb0_robust_s0 (robust fine-tune of 20261205_effb0fkd_l14sig_s0, D31)",
+ "input": "input",
+ "output": "score",
+ "size": 224,
+ "resize": 224,
+ "mean": [
+  0.485,
+  0.456,
+  0.406
+ ],
+ "std": [
+  0.229,
+  0.224,
+  0.225
+ ],
+ "temperature": 1.383266945409945,
+ "note": "P(A preferred) = sigmoid((score_A - score_B) / temperature). Resize short side to `resize`, centre-crop `size`.",
+ "files": {
+  "fp32": "keepr_scorer_fp32.onnx",
+  "int8_weights": "keepr_scorer_int8_weights.onnx",
+  "int8_dynamic": "keepr_scorer_int8_dynamic.onnx"
+ }
+}

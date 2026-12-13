@@ -1,0 +1,29 @@
+{
+  "run": "20261205_effb0fkd_l14sig_s0",
+  "ckpt": "..\\..\\..\\keepr_private\\final_robust\\best.pt",
+  "epoch": 250,
+  "val_acc": 0.7101,
+  "variants": {
+    "fp32": {
+      "file": "keepr_scorer_fp32.onnx",
+      "mb": 16.02,
+      "max_abs_diff": 3.337860107421875e-06,
+      "mean_abs_diff": 2.086162567138672e-06,
+      "cpu_ms_per_image_batch1": 95.79872999966028
+    },
+    "int8_weights": {
+      "file": "keepr_scorer_int8_weights.onnx",
+      "mb": 4.32,
+      "max_abs_diff": 0.061367034912109375,
+      "mean_abs_diff": 0.04453170299530029,
+      "cpu_ms_per_image_batch1": 119.99041000017314
+    },
+    "int8_dynamic": {
+      "file": "keepr_scorer_int8_dynamic.onnx",
+      "mb": 4.34,
+      "max_abs_diff": 4.515684127807617,
+      "mean_abs_diff": 4.168097496032715,
+      "cpu_ms_per_image_batch1": 523.9171900000656
+    }
+  }
+}
