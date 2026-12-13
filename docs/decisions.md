@@ -4,6 +4,18 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D46 · Public deployment on Vercel, models bundled as static files (13 Dec 2026)
+
+**What.** The app is live at https://keepr-photos.vercel.app as a static Next.js build on Vercel (hamza's account), deployed with the Vercel CLI from hamza's laptop. All in-browser models (INT8 scorer 4.3 MB, face-state fp32 6.1 MB, face_embed 3.5 MB, face_landmarker 3.8 MB, BlazeFace 0.2 MB, about 18 MB) are committed to `app/public/models/` with `git add -f`, so a fresh build serves them from our own origin. The FP32 scorer and MobileNet (lab pages only) stay out. HEIC/HEIF photos now decode in every browser: `decode()` falls back to heic2any (libheif, loaded only for HEIC) when the browser can't open them.
+
+**Options.** (a) Vercel, (b) GitHub Pages static export, (c) Cloudflare Pages, (d) models on Kaggle/Drive fetched at runtime. Pages can't send the COOP/COEP headers multi-threaded wasm needs; Cloudflare had no login on the laptop; (d) breaks under COEP and adds a moving part.
+
+**Why Vercel.** The laptop was already logged in, Next.js deploys with no config, `next.config.ts` headers (COOP/COEP) are honoured, and 18 MB of static files is well inside the free tier. Photos never leave the browser, so there is no server, storage or privacy cost.
+
+**Checked.** Production build clean, 44 unit tests pass, headless iPhone 13: no sideways scroll, samples group into 5 bursts with Best / Not sure badges. Live check waited on turning off Vercel Deployment Protection.
+
+---
+
 ## D45 · Closed-eye flag needs two signals to agree: EAR and the landmarker's blink score (12 Dec 2026)
 
 **What.** A face is flagged "eyes closed" only when both readings of the FaceLandmarker mesh say so: EAR < 0.204 **and** the eyeBlink blendshape (mean of left and right) >= 0.287. Before, EAR alone decided. Code: `app/lib/eyerule.ts` (used by `app/lib/eyes.ts`), 3 unit tests. Check: `python scripts/eye_rule_check.py` -> `results/face_check/eye_rules.json`. No new model, no retraining, no extra run time (the app already asks the landmarker for blendshapes, for the smile score). The scorer and the pick order (D33) are unchanged.

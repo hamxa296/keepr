@@ -255,7 +255,7 @@ export default function Home() {
                 </span>
                 <div>
                   <p className="font-medium">Drop photos or a whole folder</p>
-                  <p className="text-sm text-muted">JPEG, PNG, WebP. HEIC where your browser can open it.</p>
+                  <p className="text-sm text-muted">JPEG, PNG, WebP, HEIC. Photos are processed in this browser and never uploaded.</p>
                 </div>
               </div>
               <div className="mt-6 flex flex-wrap gap-3">
@@ -263,7 +263,7 @@ export default function Home() {
                   Choose photos
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.heic,.heif"
                     multiple
                     hidden
                     data-testid="pick-photos"

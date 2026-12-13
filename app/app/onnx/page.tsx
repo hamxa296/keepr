@@ -57,7 +57,7 @@ export default function OnnxHelloWorld() {
     >
       <input
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         multiple
         disabled={!ready}
         onChange={(e) => classify(e.target.files)}

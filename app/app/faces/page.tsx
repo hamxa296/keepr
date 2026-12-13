@@ -95,7 +95,7 @@ export default function Faces() {
     >
       <input
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         multiple
         disabled={!ready}
         onChange={(e) => detectAll(e.target.files)}

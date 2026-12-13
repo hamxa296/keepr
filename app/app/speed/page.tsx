@@ -117,7 +117,7 @@ export default function Speed() {
           Photos
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,.heic,.heif"
             multiple
             disabled={running}
             onChange={(e) => setFiles(Array.from(e.target.files ?? []).filter(isImage))}

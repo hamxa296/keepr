@@ -67,7 +67,7 @@ export default function Rank() {
     >
       <input
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         multiple
         disabled={!ready}
         onChange={(e) => score(e.target.files)}

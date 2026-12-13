@@ -4,12 +4,22 @@ export const IMAGENET_MEAN = [0.485, 0.456, 0.406];
 export const IMAGENET_STD = [0.229, 0.224, 0.225];
 
 export function isImage(file: File) {
-  return file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|bmp|gif)$/i.test(file.name);
+  return file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|bmp|gif|avif)$/i.test(file.name);
 }
 
 /** Decode a photo, honouring its EXIF orientation. */
-export function decode(file: Blob): Promise<ImageBitmap> {
-  return createImageBitmap(file, { imageOrientation: "from-image" });
+export async function decode(file: Blob): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch (e) {
+    // Only Safari decodes HEIC/HEIF natively (iPhone default). Elsewhere convert it to JPEG in the
+    // browser with libheif (heic2any, loaded only when needed); the photo still never leaves the device.
+    const name = (file as File).name ?? "";
+    if (!/hei[cf]/i.test(file.type) && !/\.hei[cf]$/i.test(name)) throw e;
+    const { default: heic2any } = await import("heic2any");
+    const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.95 });
+    return createImageBitmap(Array.isArray(out) ? out[0] : out, { imageOrientation: "from-image" });
+  }
 }
 
 /** The photo drawn with its long side at most `maxSide` px. The main page shrinks each photo once to
