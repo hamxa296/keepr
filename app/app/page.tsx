@@ -97,7 +97,12 @@ export default function Home() {
   const start = useCallback(
     async (input: File[]) => {
       const files = sortPhotos(input);
-      if (!session.current || !files.length) return;
+      if (!session.current) return;
+      if (!files.length) {
+        setError(input.length ? `None of the ${input.length} files could be read as photos.` : "No photos were selected.");
+        return;
+      }
+      setError("");
       photos.forEach((p) => URL.revokeObjectURL(p.thumb));
       cancel.current = { cancelled: false };
       setPhotos([]);
@@ -267,7 +272,7 @@ export default function Home() {
                     multiple
                     hidden
                     data-testid="pick-photos"
-                    onChange={(e) => start(Array.from(e.target.files ?? []))}
+                    onChange={(e) => { start(Array.from(e.target.files ?? [])); e.target.value = ""; }}
                   />
                 </label>
                 <label className={`btn-secondary ${stage !== "ready" ? "pointer-events-none opacity-40" : ""}`}>
@@ -277,7 +282,7 @@ export default function Home() {
                     hidden
                     multiple
                     {...{ webkitdirectory: "" }}
-                    onChange={(e) => start(Array.from(e.target.files ?? []))}
+                    onChange={(e) => { start(Array.from(e.target.files ?? [])); e.target.value = ""; }}
                   />
                 </label>
               </div>
@@ -291,13 +296,16 @@ export default function Home() {
                   Try sample photos →
                 </button>
               </p>
+              <p className="mt-3 text-xs text-muted">
+                Picking hundreds of photos on a phone? The phone can take a minute to hand them over after you tap Done.
+              </p>
               <p role="status" className="mt-5 flex items-center gap-2 text-xs text-muted">
                 <span
                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${stage === "ready" ? "bg-emerald-400" : stage === "error" ? "bg-red-400" : "animate-pulse bg-accent"}`}
                 />
-                {stage === "loading" && "Loading the model (4 MB, once)…"}
+                {stage === "loading" && "Loading the models (about 18 MB, once)…"}
                 {stage === "ready" && <span>Model ready{meta ? <> · <span className="font-mono">{meta.run}</span></> : ""}</span>}
-                {stage === "error" && <span className="text-foreground">{error}</span>}
+                {(stage === "error" || (stage === "ready" && error)) && <span className="text-foreground">{error}</span>}
               </p>
             </div>
           </div>

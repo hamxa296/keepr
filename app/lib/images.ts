@@ -4,7 +4,11 @@ export const IMAGENET_MEAN = [0.485, 0.456, 0.406];
 export const IMAGENET_STD = [0.229, 0.224, 0.225];
 
 export function isImage(file: File) {
-  return file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|bmp|gif|avif)$/i.test(file.name);
+  if (file.type.startsWith("image/")) return true;
+  if (/\.(jpe?g|png|webp|heic|heif|bmp|gif|avif|dng)$/i.test(file.name)) return true;
+  // Android pickers can hand over photos with no MIME type and no extension (content URIs); keep
+  // those and let decode() decide, rather than silently dropping the whole selection.
+  return file.type === "" && !/\.[a-z0-9]{1,5}$/i.test(file.name) && file.size > 0;
 }
 
 /** Decode a photo, honouring its EXIF orientation. */
