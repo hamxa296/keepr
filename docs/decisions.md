@@ -4,6 +4,16 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D47 · App is usable once the scorer loads; face models load in the background; static assets cached a week (14 Dec 2026)
+
+**What.** On the live site the first load pulls about 48 MB (onnxruntime wasm 15 MB, MediaPipe wasm 15 MB, models 18 MB), and the page waited for all of it before "Model ready". Now the page is ready after the 4 MB scorer and the onnxruntime wasm. The eye, face-state and face-ID models keep loading in the background, and if photos arrive first, scoring waits for them and says "Loading the face checks…". `/models`, `/ort` and `/mediapipe` get `Cache-Control: max-age=604800, stale-while-revalidate`, so return visits don't re-download them.
+
+**Options.** Drop the face models (loses the eye check), shrink the runtimes (no smaller official builds), or service-worker caching (more moving parts). Background loading plus HTTP caching keeps every feature.
+
+**Measured** (simulated Pixel 7, 20 Mbps, local production build): cold 7.9 s to ready, face checks ready at 17.3 s (before: everything at about 17 s); warm 5.7 s / 7.3 s. A changed model keeps its name, so a phone can serve a stale one for up to a week.
+
+---
+
 ## D46 · Public deployment on Vercel, models bundled as static files (13 Dec 2026)
 
 **What.** The app is live at https://keepr-photos.vercel.app as a static Next.js build on Vercel (hamza's account), deployed with the Vercel CLI from hamza's laptop. All in-browser models (INT8 scorer 4.3 MB, face-state fp32 6.1 MB, face_embed 3.5 MB, face_landmarker 3.8 MB, BlazeFace 0.2 MB, about 18 MB) are committed to `app/public/models/` with `git add -f`, so a fresh build serves them from our own origin. The FP32 scorer and MobileNet (lab pages only) stay out. HEIC/HEIF photos now decode in every browser: `decode()` falls back to heic2any (libheif, loaded only for HEIC) when the browser can't open them.

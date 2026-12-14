@@ -44,6 +44,8 @@ export default function Home() {
   const session = useRef<InferenceSession | null>(null);
   const eyeChecker = useRef<FaceChecker | null>(null);
   const faceEmbedder = useRef<InferenceSession | null>(null);
+  const faces = useRef<Promise<void> | null>(null);
+  const [facesReady, setFacesReady] = useState(false);
   const cancel = useRef({ cancelled: false });
   const [meta, setMeta] = useState<ScorerMeta | null>(null);
   const [stage, setStage] = useState<Stage>("loading");
@@ -75,14 +77,19 @@ export default function Home() {
         setMeta(m);
         setHasEmbed(s.outputNames.includes("embed"));
         // The closed-eye check is optional: if MediaPipe fails to load, the app works without it.
-        eyeChecker.current = await createEyeChecker().catch(() => null);
-        // Face-ID for the person split (D34); optional too: without it, bursts are grouped as before.
-        faceEmbedder.current = eyeChecker.current ? await createFaceEmbedder() : null;
-        // Warm-up (D36): the first inference of each model pays one-off set-up (~0.5 s for the scorer),
-        // which would otherwise land on the first photo and inflate the per-photo time.
-        await warmUp(s, m?.size ?? 224, eyeChecker.current, faceEmbedder.current).catch(() => undefined);
+        // The page is usable as soon as the 4 MB scorer is in (D47). The face models (~25 MB with the
+        // MediaPipe runtime) load in the background; start() waits for them only if photos come first.
+        await warmUp(s, m?.size ?? 224).catch(() => undefined);
         if (cancelled) return;
         setStage("ready");
+        faces.current = (async () => {
+          eyeChecker.current = await createEyeChecker().catch(() => null);
+          // Face-ID for the person split (D34); optional too: without it, bursts are grouped as before.
+          faceEmbedder.current = eyeChecker.current ? await createFaceEmbedder().catch(() => null) : null;
+          // Warm-up (D36): first inference pays one-off set-up, which would land on the first photo.
+          await warmUp(s, m?.size ?? 224, eyeChecker.current, faceEmbedder.current).catch(() => undefined);
+          setFacesReady(true);
+        })();
       } catch (e) {
         if (cancelled) return;
         setError(String(e instanceof Error ? e.message : e));
@@ -109,6 +116,7 @@ export default function Home() {
       setOverrides(new Map());
       setStage("scoring");
       setProgress({ done: 0, total: files.length, ms: 0, faceMs: 0 });
+      await faces.current;
       const ms: number[] = [], faceMs: number[] = [];
       const res = await processPhotos(
         session.current,
@@ -303,8 +311,8 @@ export default function Home() {
                 <span
                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${stage === "ready" ? "bg-emerald-400" : stage === "error" ? "bg-red-400" : "animate-pulse bg-accent"}`}
                 />
-                {stage === "loading" && "Loading the models (about 18 MB, once)…"}
-                {stage === "ready" && <span>Model ready{meta ? <> · <span className="font-mono">{meta.run}</span></> : ""}</span>}
+                {stage === "loading" && "Loading the photo model (once)…"}
+                {stage === "ready" && <span>Model ready{facesReady ? "" : " · face checks still loading"}{meta ? <> · <span className="font-mono">{meta.run}</span></> : ""}</span>}
                 {(stage === "error" || (stage === "ready" && error)) && <span className="text-foreground">{error}</span>}
               </p>
             </div>
@@ -335,7 +343,7 @@ export default function Home() {
       {stage === "scoring" && (
         <section className="mx-auto mt-24 max-w-md text-center" aria-live="polite">
           <p className="text-lg font-medium">
-            Looking at photo {Math.min(progress.done + 1, progress.total)} of {progress.total}
+            {!facesReady && progress.done === 0 ? "Loading the face checks…" : <>Looking at photo {Math.min(progress.done + 1, progress.total)} of {progress.total}</>}
           </p>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-line">
             <div
