@@ -4,6 +4,10 @@ Critical decisions for Keepr, newest first. Each entry says what we chose, what 
 
 ---
 
+## D48 · Branch consolidation: main is the single final product (15 Dec 2026)
+
+Every remote branch was compared with main file by file. No branch holds a file that main lacks; where a branch differs, main has the newer version (main was rebuilt from these branches on 10 to 14 Dec). So nothing needed merging and no merge commits were added. No online-learning branch exists on GitHub (it stays out, as asked). Checked on main 2a30fa7: app tests pass (node --test, 0 fail) and `next build` succeeds. The old claude/* and video/best-frame branches can be deleted from GitHub; the cloud proxy cannot delete them.
+
 ## D47 · App is usable once the scorer loads; face models load in the background; static assets cached a week (14 Dec 2026)
 
 **What.** On the live site the first load pulls about 48 MB (onnxruntime wasm 15 MB, MediaPipe wasm 15 MB, models 18 MB), and the page waited for all of it before "Model ready". Now the page is ready after the 4 MB scorer and the onnxruntime wasm. The eye, face-state and face-ID models keep loading in the background, and if photos arrive first, scoring waits for them and says "Loading the face checks…". `/models`, `/ort` and `/mediapipe` get `Cache-Control: max-age=604800, stale-while-revalidate`, so return visits don't re-download them.
