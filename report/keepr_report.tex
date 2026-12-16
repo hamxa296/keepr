@@ -12,26 +12,34 @@
 \newcommand{\hi}{\textsc{hi}}
 
 \begin{document}
-\title{Keepr: Distilling Foundation-Model Features into a Calibrated On-Device Selector for Photo Series}
+\title{Keepr: Teaching a Small Network to Pick the Best Photo in a Burst, on the User's Own Device}
 \author{\IEEEauthorblockN{Hamza Arif, Qurat Ulain Ahmed, Rabia Yasin}
 \IEEEauthorblockA{Faculty of Computer Science \& Engineering, GIK Institute\\
 Code: \url{https://github.com/hamxa296/keepr}}}
 \maketitle
 
 \begin{abstract}
-Selecting the best photo from a burst of near-duplicates hinges on subtle differences in sharpness, exposure, timing and expression. We study this task under deployment constraints: a model under 10M parameters that runs in a web browser, reports calibrated confidence, and abstains on toss-ups. We first show that a Siamese Bradley--Terry EfficientNet-B0 is insensitive to standard recipe changes (backbone, resolution, augmentation, loss) and to logit distillation from a vision-language teacher, while frozen CLIP features with a linear head outperform every fine-tuned student. Motivated by this gap, we distil the \emph{features} of two frozen encoders (CLIP ViT-L/14 and SigLIP2-SO400M, $\approx$730M parameters) into the 5.3M-parameter student, raising high-agreement pair accuracy on Phototriage from 0.714 to 0.760 (3 seeds) and reducing validation error by 21\%. A short damaged-copy fine-tune with a pre-registered selection rule then restores robustness lost in distillation (0.81$\rightarrow$0.95 on held-out damage of real photos) without in-distribution loss (0.769 test, 0.784 validation). The deployed INT8 model is 4.3\,MB, runs at 63\,ms per photo in the browser, attains ECE below 0.07, and its abstentions isolate pairs on which it would be at chance.
+When people take several almost identical photos of the same moment (a ``burst'' or ``series''), they later have to pick the one to keep. Keepr is a system that does this automatically. It gives every photo a score, picks the highest, and says ``Not sure'' when two photos are too close to call. It runs inside the web browser, so photos never leave the user's device, which means the model must be small (under 10 million parameters). Our starting model, a fine-tuned EfficientNet-B0 (5.3M parameters), agrees with human raters on 71.4\% of clear-cut photo pairs. Changing its training recipe did not help. What did help was \emph{knowledge distillation}: we trained the small network to imitate the internal image representations (features) of two very large pretrained models, CLIP and SigLIP2 (about 730M parameters together). This raised accuracy to 76.0\% (average of 3 runs). A short extra training step on deliberately damaged photos then made the model robust to blur, bad exposure and noise (95\% on a damaged-photo test, up from 81\%) while keeping accuracy at 76.9\%. The final model is 4.3\,MB, scores a photo in 63\,ms in the browser, and its confidence values are reliable: when it says ``Not sure'', it would indeed have been guessing.
 \end{abstract}
 
 \section{Introduction}
-Phones and cameras routinely capture bursts, leaving users to pick a keeper from near-identical frames. Unlike generic aesthetic assessment, the candidates share content, so the decision depends on fine-grained cues, and many pairs are genuine ties on which human raters disagree. A practical selector must therefore be accurate on clear cases, \emph{know} when a case is not clear, and, because personal photos are sensitive, run entirely on the user's device.
+\textbf{The problem.} Phone cameras and professional cameras often take many shots of one moment. A wedding photographer can come home with thousands of frames, grouped into short bursts that differ only slightly: one photo is a bit sharper, in another someone blinked, in a third the framing is better. Picking the keeper from each burst is slow and tedious work. We want a model that does it.
 
-We formulate selection as pairwise preference with a per-photo Bradley--Terry score~\cite{bradleyterry1952}, so a burst of $n$ photos costs $n$ forward passes. Our starting observation is that on Phototriage~\cite{chang2016triage}, a compact fine-tuned CNN saturates near 0.71 high-agreement accuracy regardless of recipe, whereas a frozen CLIP~\cite{radford2021clip} encoder with a small head reaches 0.81. The bottleneck is thus representation, not optimisation, which suggests transferring foundation-model features rather than foundation-model verdicts.
+\textbf{Why this is harder than ordinary image classification.} The photos in a burst show the same scene, so the model cannot rely on \emph{what} is in the photo. It must notice small differences in quality and timing. Also, the ``right answer'' is a human preference, and humans often disagree: for many pairs of photos, raters split roughly 50/50. A useful model should therefore (a) be right on the clear cases and (b) \emph{know} when a case is not clear and say so, instead of guessing confidently.
 
-\textbf{Contributions.}
-(i) A controlled, multi-seed study showing that recipe changes and logit distillation (from a debiased VLM or a CLIP head) do not improve a compact series-selection model, and a teacher probe over ten encoders that identifies SigLIP2 and CLIP-L as complementary teachers and DINOv2 as harmful.
-(ii) Two-teacher feature distillation into a 5.3M student that closes 93\% of the gap to its frozen teachers at 140$\times$ fewer parameters.
-(iii) The observation that distillation degrades robustness to photometric damage, and a damaged-copy fine-tune, selected by a rule fixed in advance, that recovers it on damage types unseen in training.
-(iv) An on-device system with calibrated abstention, evaluated for calibration, stress, out-of-distribution inputs and shortcut reliance.
+\textbf{Our constraints.} Personal photos are private, so we run the model entirely in the user's web browser; nothing is uploaded. This limits the model to under 10M parameters and about 100\,ms per photo on an ordinary laptop. All training had to fit on free Kaggle GPUs (NVIDIA T4).
+
+\textbf{How we approach it.} Instead of asking ``which photo in this burst is best?'' directly, we train the network on \emph{pairs}: given photos $A$ and $B$, which one did people prefer? The network gives each photo a single number (a quality score), and the photo with the higher score wins. Once trained, it scores each photo of a burst once and picks the highest. This setup is called a Siamese network with a Bradley--Terry loss, explained in Sec.~\ref{sec:method}.
+
+\textbf{What we found and contributed.}
+\begin{enumerate}
+\item A normal fine-tuned CNN gets stuck at about 71\% accuracy, and the usual tricks (bigger backbone, bigger input, different augmentation, different loss) do not move it. Asking a large vision-language model to label pairs for us did not help either. We show this carefully, with every experiment repeated over 3 random seeds.
+\item A large pretrained model that we \emph{do not train at all} (frozen CLIP) with only a small layer on top already beats every small network we trained. So the problem is what the small network knows before training, not how we train it.
+\item We therefore teach the small network to copy the \emph{features} of two large pretrained models (feature distillation). This is the first change that clearly helps: +4.6 points on the test set.
+\item We noticed that distillation made the model worse on damaged photos (over-exposed, noisy). A short fine-tune on damaged copies fixes this, including types of damage it never saw.
+\item We built a working browser app around the model and tested it for calibration (are its confidence values honest?), robustness, and what it actually looks at.
+\end{enumerate}
+Fig.~\ref{fig:overview} gives an overview of the whole system.
 
 \begin{figure*}[t]
 \centering
@@ -70,43 +78,53 @@ We formulate selection as pairwise preference with a per-photo Bradley--Terry sc
 \end{figure*}
 
 \section{Related Work}
-\textbf{Series photo selection.} Chang \emph{et al.}~\cite{chang2016triage} introduced Phototriage and a Siamese VGG-16 (73.2\% pair accuracy). SPS-MVG~\cite{huang2022spsmvg} (74.7\%) and multi-view aesthetic models~\cite{spsnet2023} (75.4\%) followed; these report all evaluated pairs under the official protocol and are not directly comparable to our high-agreement numbers.
-\textbf{Pairwise ranking.} Siamese Bradley--Terry models yield order-symmetric preferences and per-item scores. RankIQA~\cite{liu2017rankiqa} exploits the ordering between an image and its distorted copy, which we reuse as an auxiliary task.
-\textbf{Foundation features and distillation.} CLIP~\cite{radford2021clip} and SigLIP2~\cite{tschannen2025siglip2} features transfer well to quality and aesthetics. CSKD~\cite{cskd2023} aligns a CNN to CLIP for aesthetics; CLIP-KD~\cite{yang2024clipkd} finds feature mimicry the strongest single loss; UNIC~\cite{sariyildiz2024unic} and AM-RADIO~\cite{ranzinger2024radio} distil multiple teachers through per-teacher projectors. Compact CLIP models~\cite{wu2023tinyclip,vasu2024mobileclip} are an alternative we evaluate.
-\textbf{Reliability.} Temperature scaling~\cite{guo2017calibration} and selective prediction~\cite{geifman2017selective} address over-confidence; Grad-CAM~\cite{selvaraju2017gradcam} localises evidence. Large multimodal models are known to be sensitive to image order, which we observe in our VLM teacher~\cite{bai2025qwen25vl}.
+\textbf{Picking the best photo in a series.} Chang \emph{et al.}~\cite{chang2016triage} created the Phototriage dataset (about 15.5k photos in 5.9k series, with crowd votes on which photo is better) and trained a Siamese VGG-16 that reached 73.2\% pair accuracy. Later methods reached 74.7\%~\cite{huang2022spsmvg} and 75.4\%~\cite{spsnet2023}. These numbers are measured on all pairs, while our headline number uses only clear-cut pairs (Sec.~\ref{sec:setup}), so the two are not directly comparable.
+
+\textbf{Learning from pairs.} The Bradley--Terry model~\cite{bradleyterry1952} turns ``$A$ beats $B$'' judgements into one score per item, like a rating system for chess players. RankIQA~\cite{liu2017rankiqa} used a related trick we also use: a photo is always better than a damaged copy of itself, so such pairs give free training labels.
+
+\textbf{Large pretrained models and distillation.} CLIP~\cite{radford2021clip} and SigLIP2~\cite{tschannen2025siglip2} are large networks trained on hundreds of millions of image--text pairs; their features are known to capture image quality and aesthetics well. They are far too big for a browser. \emph{Knowledge distillation}~\cite{hinton2015distilling} trains a small ``student'' network to imitate a large ``teacher''. The student can copy the teacher's final answers (logit distillation) or its internal features (feature distillation). CLIP-KD~\cite{yang2024clipkd} found feature copying works best for CLIP, and UNIC~\cite{sariyildiz2024unic} and AM-RADIO~\cite{ranzinger2024radio} showed how to copy several teachers at once. Small CLIP-style models (TinyCLIP~\cite{wu2023tinyclip}, MobileCLIP~\cite{vasu2024mobileclip}) are an alternative we also test.
+
+\textbf{Trustworthy predictions.} Modern networks tend to be over-confident; \emph{temperature scaling}~\cite{guo2017calibration} fixes this by dividing the output by one learned number. \emph{Selective prediction}~\cite{geifman2017selective} lets a model refuse to answer when unsure. Grad-CAM~\cite{selvaraju2017gradcam} shows which part of the image the network used.
 
 \section{Method}
-\subsection{Problem formulation}
-A scorer $s_\theta$ maps a photo to a scalar, and
+\label{sec:method}
+\subsection{Scoring photos from pairs}
+A CNN $s_\theta$ (EfficientNet-B0~\cite{tan2019efficientnet}, pretrained on ImageNet) takes one photo and outputs one number, its score. To compare two photos we pass both through the \emph{same} network (this weight sharing is what ``Siamese'' means) and turn the score difference into a probability with a sigmoid:
 \begin{equation}
-p_{ij}=\sigma\big((s_\theta(x_i)-s_\theta(x_j))/T\big)
+p(A \text{ beats } B)=\sigma\big((s_\theta(A)-s_\theta(B))/T\big).
 \label{eq:bt}
 \end{equation}
-is the probability that $x_i$ is preferred, with $T{=}1$ during training. Given crowd preference ratio $v_{ij}$, we minimise binary cross-entropy against $y_{ij}=\mathbb{1}[v_{ij}>0.5]$. The student is an ImageNet-initialised EfficientNet-B0~\cite{tan2019efficientnet} applied to both photos with shared weights (224\,px; AdamW, lr $10^{-4}$, OneCycle, 4 epochs, batch 32).
+$T$ is a temperature, fixed to 1 during training and adjusted afterwards (Sec.~\ref{sec:cal}). The label is 1 if most raters preferred $A$, and we train with ordinary binary cross-entropy. Because each photo gets its own score, a burst of $n$ photos needs only $n$ forward passes, not one per pair. Training details: 224\,px input, AdamW optimiser (learning rate $10^{-4}$), batch size 32, 4 epochs. We stopped at 4 epochs because a 10-epoch run peaked after the first epoch and then overfit: training loss kept falling while validation loss rose from 0.62 to 1.08.
 
-\subsection{Two-teacher feature distillation}
+\subsection{Feature distillation from two teachers}
 \label{sec:kd}
-Frozen teachers $t_k$ (CLIP ViT-L/14, SigLIP2-SO400M) embed every training photo; embeddings are standardised with running statistics~\cite{sariyildiz2024unic}, giving $\hat t_k$. A two-layer projector $g_k$ per teacher maps the student's pooled feature $f(x)$ to teacher space, with loss
+\textbf{Idea.} Rather than asking the large models ``which photo is better?'', we ask the small network to produce the same \emph{feature vector} a large model produces for the same photo. A feature vector has hundreds of numbers per photo, so it carries much more information than a single yes/no answer, and it needs no human labels.
+
+\textbf{How.} Our two teachers are CLIP ViT-L/14 and SigLIP2-SO400M (chosen by the probe in Sec.~\ref{sec:abl}). They are frozen: we only run them to get each training photo's feature vector $t_k(x)$, which we normalise to zero mean and unit variance ($\hat t_k$). Since the student's feature $f(x)$ has a different size from each teacher's, a small two-layer network $g_k$ (a ``projector'', one per teacher) maps it into the teacher's space. The student is trained to make the two vectors point in the same direction and have similar values:
 \begin{equation}
 \begin{split}
 \ell_k(x)={}&1-\cos\big(g_k(f(x)),\hat t_k(x)\big)\\&+\mathrm{SmoothL1}\big(g_k(f(x)),\hat t_k(x)\big).
 \end{split}
 \label{eq:kd}
 \end{equation}
-The total $\ell=\sum_k m_k\ell_k$ uses teacher dropping: with probability 0.25 each teacher except the one with the highest loss is masked. Stage~1 trains on $\ell$ alone for 15 epochs over 10.8k unlabelled photos; Stage~2 adds the pairwise loss ($\lambda{=}1$) for 4 epochs. Teachers and projectors are discarded at inference.
+The total loss adds both teachers. To stop the student from relying on only the easier teacher, for each image we randomly drop a teacher with probability 0.25 (never the one the student currently matches worst).
 
-\subsection{Damaged-copy robustness fine-tuning}
+\textbf{Two stages.} Stage 1 (15 epochs) trains only on Eq.~\ref{eq:kd} over all 10.8k training photos, with no labels at all. Stage 2 (4 epochs) trains on human pair labels with Eq.~\ref{eq:bt}, while keeping the distillation loss as an extra term. After training, the teachers and projectors are thrown away; only the 5.3M-parameter student is shipped. One run takes about 2.5 hours on a Kaggle T4.
+
+\subsection{Fine-tuning on damaged copies}
 \label{sec:robustft}
-Each step mixes 16 Phototriage pairs with 16 synthetic pairs (photo vs.\ damaged copy, target 1). BatchNorm is frozen and an L2-SP penalty~\cite{li2018l2sp} anchors the weights (lr $2\times10^{-5}$). Training uses motion blur, defocus, under- and over-exposure and tilt; Gaussian noise and JPEG are held out to test generalisation. The checkpoint is chosen by a rule fixed before any shifted evaluation: among checkpoints within 1 point of the starting validation all-pairs accuracy, take the one with the best clean-vs-damaged accuracy on 300 validation photos.
+Real photos suffer from blur, bad exposure and noise. We make extra training pairs for free: a photo versus a damaged copy of itself, where the original should always win. Each training batch mixes 16 normal Phototriage pairs with 16 such damaged pairs. The damage types are motion blur, out-of-focus blur, too dark, too bright, and a tilted crop. We deliberately \emph{leave out} noise and JPEG compression, so that we can later test whether the model learned something general rather than memorising specific damage.
 
-\subsection{Calibration and abstention}
-A single temperature is fitted on validation NLL~\cite{guo2017calibration}. The system abstains (``Not sure'') when $\max(p,1-p)<0.6$.
+Two safeguards stop the model from forgetting what it already knew: a very small learning rate ($2\times10^{-5}$) with BatchNorm frozen, and a penalty that keeps the weights close to the starting ones (L2-SP~\cite{li2018l2sp}). We also fixed the rule for choosing the checkpoint \emph{before} looking at any test result: keep the checkpoint whose normal validation accuracy is within 1 point of the starting model, and among those, pick the one that best prefers clean over damaged photos on 300 validation photos.
+
+\subsection{Honest confidence and ``Not sure''}
+\label{sec:cal}
+A model is \emph{calibrated} if, among all the times it says ``80\% sure'', it is right about 80\% of the time. Fresh networks are usually over-confident. We fix this with temperature scaling: we choose the $T$ in Eq.~\ref{eq:bt} that best fits the validation set. This does not change which photo wins, only how confident the model claims to be. The app then says ``Not sure'' whenever the winning photo's probability is below 0.6, and keeps both photos.
 
 \section{Experiments}
-\subsection{Setup}
-\textbf{Data.} Phototriage~\cite{chang2016triage}: 15,543 photos in 5,953 series. Official test labels are unreleased, so the official validation split serves as our test set; 10\% of training series form validation. Splits are by series, cross-series duplicates are co-assigned, and all files are re-encoded to JPEG to remove a format cue (Table~\ref{tab:data}).
-\textbf{Metrics.} Following the official protocol, the headline is accuracy on high-agreement (\hi) pairs ($v>0.7$ or $v<0.3$); 43\% of validation pairs fall between these bounds. We also report all-pairs accuracy, ECE (15 bins), selective accuracy, parameters and latency. Results are mean$\pm$sd over 3 seeds where marked; selection uses validation only.
-\textbf{Shifted sets}, never used for tuning: a public real-blur set~\cite{kwentarblur} (350 scenes shot sharp, defocused and motion-blurred) and 120 held-out real photos each paired with seven kinds of damaged copy.
+\subsection{Data and evaluation}
+\label{sec:setup}
+\textbf{Dataset.} Phototriage~\cite{chang2016triage} has 15,543 photos in 5,953 series, and for each pair the share of raters who preferred each photo. The official test labels were never released, so we use the official validation split as our test set and hold out 10\% of the training series as our own validation set (Table~\ref{tab:data}). We split by \emph{series}, never by photo: photos in a series are near-copies, so splitting them across train and test would leak answers. We also found that 71\% of the files are PNGs with a .JPG name; we re-saved every file as a real JPEG so the model cannot use the file format as a hint. All choices (when to stop, which model to keep, temperature) were made on validation only; the test set was used only for the final numbers.
 
 \begin{table}[t]
 \centering
@@ -127,10 +145,20 @@ Test & 195 & 483 & 290 & official val split\\
 \end{tabular}
 \end{table}
 
-\subsection{Main results}
-Table~\ref{tab:main} summarises all models. Logit distillation from Qwen2.5-VL-7B gave no gain: the VLM chose the second-shown image 96\% of the time; averaging logits over both orders removes this constant bias, but the debiased teacher's targets are near 0.5 and only regularise confidence (ECE 0.117$\rightarrow$0.057). A cross-fitted CLIP-B/16 head is a better teacher (0.774 out-of-fold, unbiased) yet also leaves the student unchanged (0.726), indicating that one scalar per already-labelled pair carries little new information.
+\textbf{Main metric.} About 43\% of validation pairs have votes between 30\% and 70\%, i.e.\ the raters themselves could not agree. No model can be ``right'' on those. Following the official protocol, our main number is accuracy on \emph{high-agreement} (\hi) pairs, where at least 70\% of raters agreed (290 test pairs, 642 validation pairs). We also report accuracy on all pairs, the calibration error (ECE: the average gap between claimed confidence and actual accuracy; lower is better), model size and speed. Where we write ``3 seeds'', the experiment was run three times with different random seeds and we report mean $\pm$ standard deviation.
 
-Two-teacher feature distillation is the first change that moves the student: +3.8 val all, +6.2 val \hi\ and +4.6 test \hi\ over the baseline, with every seed above 0.766 val \hi. Two teachers outperform SigLIP2 alone by 1.4 points. On validation \hi\ pairs the gain is significant (McNemar $p=9\times10^{-5}$; bootstrap 95\% CI $[+3.6,+10.8]$); the 290-pair test set cannot resolve single-seed gains below $\sim$6 points, which is why we select on validation and report seed means. The same recipe applied to MobileCLIP2-S0 reaches 0.791 val \hi, confirming that it transfers across architectures, but exceeds the parameter budget.
+\textbf{Shifted test sets.} To check behaviour beyond Phototriage, we use two sets never used for training or tuning: (1) a public real-blur set~\cite{kwentarblur}, 350 scenes each shot once sharp, once out of focus and once with motion blur on a real phone or camera, where the model must pick the sharp shot; and (2) 120 real event photos, each compared with seven kinds of damaged copy of itself, where the clean photo is always the right answer.
+
+\subsection{Main results: the road to the final model}
+Table~\ref{tab:main} lists every main model. We read it top to bottom.
+
+\textbf{Baseline.} The fine-tuned EfficientNet-B0 reaches 0.714 test \hi\ accuracy and is over-confident (ECE 0.108).
+
+\textbf{A vision-language model as teacher did not help.} We asked Qwen2.5-VL-7B~\cite{bai2025qwen25vl} to compare each training pair. It turned out to be strongly biased by position: it picked whichever photo was shown second 96\% of the time. Showing each pair in both orders and averaging cancels this bias, but the resulting answers were close to 50/50, so the student learned nothing new (0.714 test). It only made the student less over-confident (ECE 0.117$\rightarrow$0.057). A cleaner teacher, a CLIP model with a small trained head, also left the student unchanged (0.726). Our explanation: a teacher's single yes/no answer on a pair we already have a human label for adds very little information.
+
+\textbf{Feature distillation helped.} Copying the features of CLIP-L and SigLIP2 is the first change that clearly moves the student: 0.760 test \hi\ and 0.774 validation \hi\ (3 seeds), i.e.\ +4.6 and +6.2 points over the baseline. Two teachers beat one (+1.4 points over SigLIP2 alone). To check the gain is not luck, we compared baseline and student on the same validation pairs: the student fixes 90 of the baseline's mistakes and introduces 44 new ones, which is statistically significant (McNemar test, $p=9\times10^{-5}$). The test set is smaller (290 pairs), so on it single runs can only reliably show differences above about 6 points; this is why we choose models on validation and average over seeds.
+
+\textbf{Damaged-copy fine-tune.} The final model keeps or improves every number (0.784 validation \hi, 0.769 test \hi) and becomes far more robust (Sec.~\ref{sec:rob}).
 
 \begin{table*}[t]
 \centering
@@ -162,8 +190,9 @@ Frozen CLIP-L/14 + SigLIP2-SO400M + MLP (teacher bound) & $\approx$730M & 0.739 
 \end{tabular}
 \end{table*}
 
-\subsection{Ablations}
-\textbf{Recipe.} Table~\ref{tab:abl} varies one factor at a time. No factor moves validation all-pairs accuracy beyond two standard deviations. A 288\,px input gives a consistent +2 points on \hi\ pairs at 1.7$\times$ training cost, a third of the distillation gain; EfficientNet-B2 overfits and is worse; soft labels do not improve accuracy but halve ECE.
+\subsection{What did not matter, and how we chose the teachers}
+\label{sec:abl}
+\textbf{Recipe changes.} Table~\ref{tab:abl} changes one thing at a time, each over 3 seeds: a bigger backbone (EfficientNet-B2), bigger input images (288\,px), applying the same random crop to both photos of a pair, and soft labels (training on the vote share, e.g.\ 0.8, instead of 0/1). None of these clearly improves accuracy. The 288\,px input gives a small, consistent +2 points on \hi\ pairs, but costs 1.7$\times$ the training time, so we did not adopt it. EfficientNet-B2 is worse because it overfits faster. Soft labels do not raise accuracy but halve the calibration error, which makes sense: when the target says ``80\% of people preferred $A$'', the model learns not to be 100\% sure.
 
 \begin{table}[t]
 \centering
@@ -187,7 +216,7 @@ Two-teacher feature KD (ours) & \textbf{0.694$\pm$0.006} & \textbf{0.774$\pm$0.0
 \end{tabular}}
 \end{table}
 
-\textbf{Teacher choice.} Table~\ref{tab:probe} probes frozen encoders with Bradley--Terry heads. SigLIP2 is the strongest single teacher, and adding CLIP-L helps slightly. Adding DINOv2 \emph{hurts} by about 5 test points, consistent with self-supervised features encoding content rather than preference. A generic aesthetic predictor is weak on near-duplicates (0.654 val \hi).
+\textbf{Choosing the teachers.} Before spending GPU hours on distillation we ran a cheap test: for ten large pretrained models, we froze the model, extracted features, and trained only a small head on top (Table~\ref{tab:probe}). This tells us how much useful information each model's features contain. SigLIP2 was the best single model and adding CLIP-L helped slightly, so we used that pair. Interestingly, DINOv2~\cite{oquab2024dinov2} made results \emph{worse} when added: it is trained without text and seems to capture \emph{what} is in a photo rather than \emph{how good} it looks. A model trained specifically for aesthetics (LAION aesthetic predictor) was weak at telling near-copies apart.
 
 \begin{table}[t]
 \centering
@@ -214,8 +243,9 @@ Fine-tuned EffB0 (for scale) & 5.3M & 0.656 & 0.712 & 0.714\\
 \end{tabular}
 \end{table}
 
-\subsection{Robustness and distribution shift}
-\textbf{Distillation reduces robustness.} On the damaged-copy test, the distilled student prefers the clean photo over an over-exposed or noisy copy only 53\% and 52\% of the time, below the baseline (74\%, 82\%). The fine-tune of Sec.~\ref{sec:robustft} raises the mean from 0.81 to 0.95, including 0.97 on noise, which is never seen in training; extreme JPEG (q10) is the one regression (Table~\ref{tab:shift}). In-distribution accuracy is preserved or improved (val \hi\ 0.779$\rightarrow$0.784; test \hi\ 0.745$\rightarrow$0.769). Training on all seven damage types is marginally more robust but costs 1.4--2.2 val points and fails the selection rule. On real optical blur, all models are near ceiling; the final model selects the sharp frame in 99.7\% of scenes.
+\subsection{Robustness to damaged and different photos}
+\label{sec:rob}
+\textbf{Distillation made the model fragile, and the fine-tune fixed it.} On the damaged-copy test (Table~\ref{tab:shift}), the distilled student preferred the clean photo over an over-exposed copy only 53\% of the time and over a noisy copy 52\%, basically guessing, and worse than the plain baseline (74\% and 82\%). One possible reason is that the large teachers themselves are trained to ignore exposure and noise, and the student copied that. After the damaged-copy fine-tune, the average over seven damage types rose from 0.81 to 0.95. Importantly, noise went from 0.52 to 0.97 even though noise was never used in the fine-tune, so the model learned a general idea of ``damaged'', not a list of specific damage. The one regression is very heavy JPEG compression (0.79$\rightarrow$0.68). Fine-tuning on all seven damage types was slightly more robust but lowered normal accuracy by 1.4--2.2 points and failed our pre-set rule, so we did not use it. On the real-blur set every model is near perfect; the final model picks the sharp shot in 99.7\% of scenes.
 
 \begin{table}[t]
 \centering
@@ -241,22 +271,22 @@ Damaged copies, mean of 7 & 0.85$\pm$0.02 & 0.81 & \textbf{0.95}\\
 \end{tabular}
 \end{table}
 
-\textbf{Stress tests.} Damaging both photos of each test pair (Fig.~\ref{fig:stress}), accuracy at moderate strength drops 16 points for blur, 6 for low light, 2 for JPEG and 10 for occlusion. Under blur and low light the abstention rate rises to 64\%, so the model largely recognises its uncertainty; under occlusion it does not (22--35\%).
+\textbf{Stress test.} We damaged \emph{both} photos of every test pair at four strengths (Fig.~\ref{fig:stress}). At medium strength, accuracy drops by 16 points for blur, 6 for low light, 2 for JPEG and 10 for covering part of the image (occlusion). For blur and low light, the ``Not sure'' rate also rises to 64\%, so the model mostly knows it is in trouble. For occlusion it does not (22--35\%), which is a weakness we did not fix.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.85\textwidth]{figures/stress_curves.png}
-\caption{Stress tests on high-agreement test pairs. Left: accuracy when both photos are damaged. Middle: abstention rate. Right: preference for a photo over its own damaged copy.}
+\caption{Stress tests on high-agreement test pairs. Left: accuracy when both photos are damaged. Middle: how often the model says ``Not sure''. Right: how often a photo beats its own damaged copy. Level 0 = no damage.}
 \label{fig:stress}
 \end{figure*}
 
-\subsection{Calibration and abstention}
-The final model attains ECE 0.046 with $T{=}1.42$ (Fig.~\ref{fig:rel}). It abstains on 34\% of test pairs (30\% of \hi, 40\% of low-agreement pairs). Accuracy on committed pairs is 0.758, versus 0.509 on abstained pairs, i.e.\ abstention removes pairs where the model is at chance. At 80\% coverage accuracy rises from 0.677 to 0.731. Non-photographic inputs (Table~\ref{tab:ood}) trigger abstention for noise and text in all cases, but flat colours and gradients pass 40\% of the time.
+\subsection{Are the confidence values honest?}
+After temperature scaling ($T=1.42$), the calibration error is 0.046, i.e.\ the claimed confidence is on average within about 5 points of the real accuracy (Fig.~\ref{fig:rel}). The model says ``Not sure'' on 34\% of test pairs. On the pairs where it does answer, it is right 75.8\% of the time; on the pairs where it declined, it would have been right only 50.9\%, a coin flip. So ``Not sure'' removes exactly the pairs it should. We also fed it inputs that are not photos at all (Table~\ref{tab:ood}): it says ``Not sure'' to random noise and text pages every time, but plain colours and colour gradients get through 40\% of the time. A simple check for ``is this a real photo?'' before scoring would fix this.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.72\columnwidth]{figures/reliability_final.png}
-\caption{Reliability diagram of the final model on test pairs (ECE 0.046).}
+\caption{Reliability diagram: claimed confidence (x) vs.\ actual accuracy (y). A perfectly honest model lies on the diagonal. Final model, ECE 0.046.}
 \label{fig:rel}
 \end{figure}
 
@@ -280,8 +310,8 @@ Colour gradients & 100 & 60\% & 0.587\\
 \end{tabular}
 \end{table}
 
-\subsection{Efficiency}
-Weights-only INT8 quantisation reduces the scorer from 16.0 to 4.3\,MB without accuracy loss, whereas activation quantisation fails on EfficientNet's depthwise convolutions and SiLU (down to 0.452; Table~\ref{tab:int8}). Because INT8 arithmetic is not faster than FP32 in ONNX Runtime Web~\cite{onnxruntime}, weights-only is both safest and cheapest. Within the 10M budget the final model lies alone on the accuracy--latency Pareto front (Fig.~\ref{fig:pareto}); moving up the front costs +1.4 points for 2.2$\times$ parameters (MobileCLIP2-S0+KD) or +3.7 points for 16$\times$ (frozen CLIP-B/16). In-browser inference takes 63\,ms per photo on a laptop.
+\subsection{Making it small and fast}
+Distillation is our first size saving: the student has 5.3M parameters instead of the teachers' 730M. Second, we stored the weights as 8-bit integers instead of 32-bit floats (\emph{quantisation}), shrinking the file from 16.0 to 4.3\,MB with no accuracy loss (Table~\ref{tab:int8}). Also quantising the activations (the values flowing between layers) broke the model, because EfficientNet's depthwise convolutions and SiLU activations are sensitive to rounding; and in the browser runtime~\cite{onnxruntime} 8-bit maths is not faster anyway, so weights-only quantisation was the clear choice. Fig.~\ref{fig:pareto} compares 25 designs by accuracy, size and speed: under our 10M budget, no other design is both more accurate and cheaper than the final model. Getting more accuracy is expensive: +1.4 points costs 2.2$\times$ the parameters (MobileCLIP2-S0 with distillation) and +3.7 points costs 16$\times$ (frozen CLIP-B/16). In the browser the final model scores one photo in 63\,ms on a laptop.
 
 \begin{table}[t]
 \centering
@@ -305,12 +335,12 @@ INT8 dynamic & 4.3\,MB & 0.452 & 0.462 & 52.2\%\\
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.85\textwidth]{figures/pareto.png}
-\caption{Test \hi\ accuracy vs.\ parameters (left) and CPU latency (right) for 25 designs. Filled markers are Pareto-optimal; the red line marks the 10M budget.}
+\caption{Accuracy vs.\ model size (left) and CPU speed (right) for 25 designs. Filled markers are designs that no other design beats on both axes; the red line is our 10M-parameter budget.}
 \label{fig:pareto}
 \end{figure*}
 
-\subsection{Shortcut and failure analysis}
-Table~\ref{tab:shortcut} tests whether the model follows low-level cues beyond the human label. Brightness is not used as a shortcut; sharpness is a partial shortcut, with accuracy falling 16 points when humans prefer the less sharp photo. Grad-CAM on the most confident errors (Fig.~\ref{fig:cam}) reveals recurring failure modes: missing the scene's subject, framing differences removed by the centre crop, favouring a posed frontal face over a candid moment, night scenes, and expression-dependent choices.
+\subsection{What does the model look at, and where does it fail?}
+\textbf{Shortcuts.} A model can look accurate while relying on a simple cue, e.g.\ ``always pick the brighter photo''. Table~\ref{tab:shortcut} checks four such cues. The final model does not lean on brightness. It does partly lean on sharpness: when people preferred the \emph{less} sharp photo, its accuracy drops by 16 points.
 
 \begin{table}[t]
 \centering
@@ -330,15 +360,17 @@ Saturation & 0.592 & 0.574 & 0.784 / 0.746\\
 \end{tabular}
 \end{table}
 
+\textbf{Failures.} Grad-CAM heat maps on the most confident mistakes (Fig.~\ref{fig:cam}) show five recurring patterns: (1) it misses the main subject (it rewards open sea while people prefer the shot that shows the landmark); (2) differences at the edge of the frame are cut off by the square centre crop; (3) a posed, large face beats a natural candid moment; (4) night scenes; and (5) choices that depend on facial expression or what a person is doing.
+
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/gradcam_failures.jpg}
-\caption{Confident errors with Grad-CAM. Top: missed subject. Middle: posed face preferred over a candid moment. Bottom: night scene. Images from Phototriage~\cite{chang2016triage}.}
+\caption{Confident mistakes with Grad-CAM heat maps (red = regions the model used). Top: missed subject. Middle: posed face preferred over a candid moment. Bottom: night scene. Images from Phototriage~\cite{chang2016triage}.}
 \label{fig:cam}
 \end{figure}
 
-\subsection{System}
-The scorer is deployed in a static web application using ONNX Runtime Web and MediaPipe~\cite{lugaresi2019mediapipe}; no image leaves the device. Photos are grouped into bursts by average-linkage clustering of scorer embeddings and colour layout (adjusted Rand index 0.86 on mixed series), and each burst is labelled \emph{Best} or \emph{Not sure}. Face-level checks precede the scorer: BlazeFace~\cite{bazarevsky2019blazeface} detection, MobileFaceNet~\cite{chen2018mobilefacenet} identity splitting, and a 1.5M-parameter MobileNetV3-Small~\cite{howard2019mnv3} face-state network we trained on CEW~\cite{song2014cew} and CelebA~\cite{liu2015celeba}. Its smile head matches a landmark rule on 194 hand-labelled real faces (0.827 vs.\ 0.831 balanced accuracy) and is deployed; its eyes-open head does not transfer (0.589 vs.\ 0.724), because open and closed eyes came from different datasets, so the geometric rule is retained (Table~\ref{tab:face}).
+\subsection{The app}
+The model runs in a static web app using ONNX Runtime Web and MediaPipe~\cite{lugaresi2019mediapipe}; nothing is uploaded. The user drops a folder of photos. The app groups them into bursts by how similar they look (using the model's own features plus colour; this grouping matches the true series with an adjusted Rand index of 0.86, where 1 is perfect), then shows \emph{Best} or \emph{Not sure} for each burst. Because people reject a photo with closed eyes no matter how sharp it is, the app first checks faces: BlazeFace~\cite{bazarevsky2019blazeface} finds faces, MobileFaceNet~\cite{chen2018mobilefacenet} detects when a different person appears, and a small network we trained ourselves (MobileNetV3-Small~\cite{howard2019mnv3}, 1.5M parameters, trained on the CEW~\cite{song2014cew} and CelebA~\cite{liu2015celeba} face datasets) checks smiles and eyes. On 194 real faces we labelled by hand, our smile detector matches a hand-written rule (0.827 vs.\ 0.831) and is used in the app. Our eyes-open detector did not transfer to real photos (0.589 vs.\ 0.724 for the rule): all closed-eye training faces came from one dataset and all open-eye faces from another, so it learned to recognise the dataset instead of the eyes. The app keeps the rule for eyes (Table~\ref{tab:face}).
 
 \begin{table}[t]
 \centering
@@ -357,11 +389,11 @@ Covered & 0.997 & 0.529 & -- & none\\
 \end{tabular}
 \end{table}
 
-\section{Discussion and Limitations}
-Feature distillation reaches 0.94 of the frozen CLIP-B/16 reference over three seeds, short of a 0.95 target, and the final model is a single seed. Test sets of 290 \hi\ pairs carry a standard error of about 2.6 points, and within-series correlation makes bootstrap intervals optimistic. Phototriage reflects crowd preferences on consumer photos, which may differ from professional culling criteria. Our damaged-copy test uses synthetic damage, and the real-blur set covers only blur. Occlusion lowers accuracy without raising abstention, and simple synthetic inputs can bypass abstention; an input sanity check would address the latter. Why distillation reduces photometric robustness remains open; one hypothesis is that the teachers' features are themselves invariant to exposure and noise. Finally, real event bursts are dominated by near-ties, where top-1 agreement measures taste rather than quality; abstention is the appropriate response there.
+\section{Limitations}
+The final model is a single training run, and the 0.769 test score comes from only 290 clear-cut pairs, which gives an uncertainty of about $\pm$2.6 points. The 3-seed average of the distilled model before the fine-tune (0.760) is the more reliable estimate. Our student reaches 94\% of a frozen CLIP-B/16 model's accuracy, just short of our 95\% target. Phototriage raters are crowd workers judging everyday photos, and a professional photographer may prefer different shots. Our damaged-photo test uses artificial damage, and the real-blur set only covers blur. The model does not become more cautious when part of the photo is covered. Finally, in real event bursts most photos are nearly equally good, and choosing between them is a matter of taste; the most honest answer there is ``Not sure''.
 
 \section{Conclusion}
-A 5.3M-parameter scorer retains most of what two large vision-language encoders encode about human preference among near-duplicates when it learns from their features rather than their verdicts. Recipe tuning and logit distillation did not achieve this. A short, pre-registered damaged-copy fine-tune repairs the robustness that distillation costs, and calibrated abstention makes residual errors visible. The resulting model runs in a browser at 63\,ms per photo. Future work includes region-level distillation for subject awareness, real closed-eye data for face-state heads, and occlusion-aware abstention.
+A small network can learn most of what very large pretrained models know about which photo people prefer, if it learns to copy their features rather than their answers. Ordinary recipe changes did not get us there. Copying features did, a short fine-tune on damaged copies repaired the robustness that copying cost, and honest confidence values let the model say when it is unsure. The result runs in a browser in 63\,ms per photo and never uploads a photo. Next steps are teaching the model about the main subject of a scene, collecting real closed-eye faces, and making it cautious when part of the image is covered.
 
 \section*{Acknowledgements}
 This work was carried out for AI341 Deep Neural Networks at GIK Institute.
