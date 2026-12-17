@@ -19,7 +19,7 @@ Code: \url{https://github.com/hamxa296/keepr}}}
 \maketitle
 
 \begin{abstract}
-When people take several almost identical photos of the same moment (a ``burst'' or ``series''), they later have to pick the one to keep. Keepr is a system that does this automatically. It gives every photo a score, picks the highest, and says ``Not sure'' when two photos are too close to call. It runs inside the web browser, so photos never leave the user's device, which means the model must be small (under 10 million parameters). Our starting model, a fine-tuned EfficientNet-B0 (5.3M parameters), agrees with human raters on 71.4\% of clear-cut photo pairs. Changing its training recipe did not help. What did help was \emph{knowledge distillation}: we trained the small network to imitate the internal image representations (features) of two very large pretrained models, CLIP and SigLIP2 (about 730M parameters together). This raised accuracy to 76.0\% (average of 3 runs). A short extra training step on deliberately damaged photos then made the model robust to blur, bad exposure and noise (95\% on a damaged-photo test, up from 81\%) while keeping accuracy at 76.9\%. The final model is 4.3\,MB, scores a photo in 63\,ms in the browser, and its confidence values are reliable: when it says ``Not sure'', it would indeed have been guessing.
+When people take several almost identical photos of the same moment, they later have to pick the one to keep. Keepr is a system that does this automatically. It gives every photo a score, picks the highest, and says ``Not sure'' when two photos are too close to call. It runs inside the web browser, so photos never leave the user's device, which means the model must be small (under 10M parameters). Our starting model, a fine-tuned EfficientNet-B0, agrees with human raters on 71.4\% of clear-cut photo pairs. Changing its training recipe did not help. What did help was \emph{knowledge distillation}: we trained the small network to imitate the internal image representations of two very large pretrained models, CLIP and SigLIP2. This raised accuracy to 76.0\%. A short extra training step on deliberately damaged photos then made the model robust to blur, bad exposure and noise while keeping accuracy at 76.9\%. The final model is 4.3\,MB, scores a photo in 63\,ms in the browser, and its confidence values are reliable: when it says ``Not sure'', it would indeed have been guessing.
 \end{abstract}
 
 \section{Introduction}
@@ -27,17 +27,17 @@ When people take several almost identical photos of the same moment (a ``burst''
 
 \textbf{Why this is harder than ordinary image classification.} The photos in a burst show the same scene, so the model cannot rely on \emph{what} is in the photo. It must notice small differences in quality and timing. Also, the ``right answer'' is a human preference, and humans often disagree: for many pairs of photos, raters split roughly 50/50. A useful model should therefore (a) be right on the clear cases and (b) \emph{know} when a case is not clear and say so, instead of guessing confidently.
 
-\textbf{Our constraints.} Personal photos are private, so we run the model entirely in the user's web browser; nothing is uploaded. This limits the model to under 10M parameters and about 100\,ms per photo on an ordinary laptop. All training had to fit on free Kaggle GPUs (NVIDIA T4).
+\textbf{Our constraints.} Personal photos are private, so we run the model entirely in the user's web browser; nothing is uploaded. This limits the model to under 10M parameters and about 100\,ms per photo on an ordinary laptop. All training had to fit on free Kaggle GPUs.
 
-\textbf{How we approach it.} Instead of asking ``which photo in this burst is best?'' directly, we train the network on \emph{pairs}: given photos $A$ and $B$, which one did people prefer? The network gives each photo a single number (a quality score), and the photo with the higher score wins. Once trained, it scores each photo of a burst once and picks the highest. This setup is called a Siamese network with a Bradley--Terry loss, explained in Sec.~\ref{sec:method}.
+\textbf{How we approach it.} Instead of asking ``which photo in this burst is best?'' directly, we train the network on \emph{pairs}: given photos $A$ and $B$, which one did people prefer? The network gives each photo a single number, and the photo with the higher score wins. Once trained, it scores each photo of a burst once and picks the highest. This setup is called a Siamese network with a Bradley--Terry loss, explained in Sec.~\ref{sec:method}.
 
 \textbf{What we found and contributed.}
 \begin{enumerate}
-\item A normal fine-tuned CNN gets stuck at about 71\% accuracy, and the usual tricks (bigger backbone, bigger input, different augmentation, different loss) do not move it. Asking a large vision-language model to label pairs for us did not help either. We show this carefully, with every experiment repeated over 3 random seeds.
-\item A large pretrained model that we \emph{do not train at all} (frozen CLIP) with only a small layer on top already beats every small network we trained. So the problem is what the small network knows before training, not how we train it.
-\item We therefore teach the small network to copy the \emph{features} of two large pretrained models (feature distillation). This is the first change that clearly helps: +4.6 points on the test set.
-\item We noticed that distillation made the model worse on damaged photos (over-exposed, noisy). A short fine-tune on damaged copies fixes this, including types of damage it never saw.
-\item We built a working browser app around the model and tested it for calibration (are its confidence values honest?), robustness, and what it actually looks at.
+\item A normal fine-tuned CNN gets stuck at about 71\% accuracy, and the usual tricks do not move it. Asking a large vision-language model to label pairs for us did not help either. We show this carefully, with every experiment repeated over 3 random seeds.
+\item A large pretrained model that we \emph{do not train at all} with only a small layer on top already beats every small network we trained. So the problem is what the small network knows before training, not how we train it.
+\item We therefore teach the small network to copy the \emph{features} of two large pretrained models. This is the first change that clearly helps: +4.6 points on the test set.
+\item We noticed that distillation made the model worse on damaged photos. A short fine-tune on damaged copies fixes this, including types of damage it never saw.
+\item We built a working browser app around the model and tested it for calibration, robustness, and what it actually looks at.
 \end{enumerate}
 Fig.~\ref{fig:overview} gives an overview of the whole system.
 
@@ -78,18 +78,18 @@ Fig.~\ref{fig:overview} gives an overview of the whole system.
 \end{figure*}
 
 \section{Related Work}
-\textbf{Picking the best photo in a series.} Chang \emph{et al.}~\cite{chang2016triage} created the Phototriage dataset (about 15.5k photos in 5.9k series, with crowd votes on which photo is better) and trained a Siamese VGG-16 that reached 73.2\% pair accuracy. Later methods reached 74.7\%~\cite{huang2022spsmvg} and 75.4\%~\cite{spsnet2023}. These numbers are measured on all pairs, while our headline number uses only clear-cut pairs (Sec.~\ref{sec:setup}), so the two are not directly comparable.
+\textbf{Picking the best photo in a series.} Chang \emph{et al.}~\cite{chang2016triage} created the Phototriage dataset, with crowd votes on which photo in each series is better, and trained a Siamese VGG-16 that reached 73.2\% pair accuracy. Later methods reached 74.7\%~\cite{huang2022spsmvg} and 75.4\%~\cite{spsnet2023}. These numbers are measured on all pairs, while our headline number uses only clear-cut pairs (Sec.~\ref{sec:setup}), so the two are not directly comparable.
 
 \textbf{Learning from pairs.} The Bradley--Terry model~\cite{bradleyterry1952} turns ``$A$ beats $B$'' judgements into one score per item, like a rating system for chess players. RankIQA~\cite{liu2017rankiqa} used a related trick we also use: a photo is always better than a damaged copy of itself, so such pairs give free training labels.
 
-\textbf{Large pretrained models and distillation.} CLIP~\cite{radford2021clip} and SigLIP2~\cite{tschannen2025siglip2} are large networks trained on hundreds of millions of image--text pairs; their features are known to capture image quality and aesthetics well. They are far too big for a browser. \emph{Knowledge distillation}~\cite{hinton2015distilling} trains a small ``student'' network to imitate a large ``teacher''. The student can copy the teacher's final answers (logit distillation) or its internal features (feature distillation). CLIP-KD~\cite{yang2024clipkd} found feature copying works best for CLIP, and UNIC~\cite{sariyildiz2024unic} and AM-RADIO~\cite{ranzinger2024radio} showed how to copy several teachers at once. Small CLIP-style models (TinyCLIP~\cite{wu2023tinyclip}, MobileCLIP~\cite{vasu2024mobileclip}) are an alternative we also test.
+\textbf{Large pretrained models and distillation.} CLIP~\cite{radford2021clip} and SigLIP2~\cite{tschannen2025siglip2} are large networks trained on hundreds of millions of image--text pairs; their features are known to capture image quality and aesthetics well. They are far too big for a browser. \emph{Knowledge distillation}~\cite{hinton2015distilling} trains a small ``student'' network to imitate a large ``teacher''. The student can copy the teacher's final answers (logit distillation) or its internal features. CLIP-KD~\cite{yang2024clipkd} found feature copying works best for CLIP, and UNIC~\cite{sariyildiz2024unic} and AM-RADIO~\cite{ranzinger2024radio} showed how to copy several teachers at once. Small CLIP-style models~\cite{wu2023tinyclip,vasu2024mobileclip} are an alternative we also test.
 
 \textbf{Trustworthy predictions.} Modern networks tend to be over-confident; \emph{temperature scaling}~\cite{guo2017calibration} fixes this by dividing the output by one learned number. \emph{Selective prediction}~\cite{geifman2017selective} lets a model refuse to answer when unsure. Grad-CAM~\cite{selvaraju2017gradcam} shows which part of the image the network used.
 
 \section{Method}
 \label{sec:method}
 \subsection{Scoring photos from pairs}
-A CNN $s_\theta$ (EfficientNet-B0~\cite{tan2019efficientnet}, pretrained on ImageNet) takes one photo and outputs one number, its score. To compare two photos we pass both through the \emph{same} network (this weight sharing is what ``Siamese'' means) and turn the score difference into a probability with a sigmoid:
+A CNN $s_\theta$ (EfficientNet-B0~\cite{tan2019efficientnet}, pretrained on ImageNet) takes one photo and outputs one number, its score. To compare two photos we pass both through the \emph{same} network and turn the score difference into a probability with a sigmoid:
 \begin{equation}
 p(A \text{ beats } B)=\sigma\big((s_\theta(A)-s_\theta(B))/T\big).
 \label{eq:bt}
@@ -100,7 +100,7 @@ $T$ is a temperature, fixed to 1 during training and adjusted afterwards (Sec.~\
 \label{sec:kd}
 \textbf{Idea.} Rather than asking the large models ``which photo is better?'', we ask the small network to produce the same \emph{feature vector} a large model produces for the same photo. A feature vector has hundreds of numbers per photo, so it carries much more information than a single yes/no answer, and it needs no human labels.
 
-\textbf{How.} Our two teachers are CLIP ViT-L/14 and SigLIP2-SO400M (chosen by the probe in Sec.~\ref{sec:abl}). They are frozen: we only run them to get each training photo's feature vector $t_k(x)$, which we normalise to zero mean and unit variance ($\hat t_k$). Since the student's feature $f(x)$ has a different size from each teacher's, a small two-layer network $g_k$ (a ``projector'', one per teacher) maps it into the teacher's space. The student is trained to make the two vectors point in the same direction and have similar values:
+\textbf{How.} Our two teachers are CLIP ViT-L/14 and SigLIP2-SO400M (chosen by the probe in Sec.~\ref{sec:abl}). They are frozen: we only run them to get each training photo's feature vector $t_k(x)$, which we normalise to zero mean and unit variance ($\hat t_k$). Since the student's feature $f(x)$ has a different size from each teacher's, a small two-layer network $g_k$, one per teacher, maps it into the teacher's space. The student is trained to make the two vectors point in the same direction and have similar values:
 \begin{equation}
 \begin{split}
 \ell_k(x)={}&1-\cos\big(g_k(f(x)),\hat t_k(x)\big)\\&+\mathrm{SmoothL1}\big(g_k(f(x)),\hat t_k(x)\big).
